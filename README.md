@@ -80,6 +80,7 @@ The goal is simple: make everyday shortcuts and repetitive workflows accessible 
 ![Settings](docs/screenshots/settings.png)
 
 ## Radial Quick Actions
+![Radial Menu](docs/screenshots/radial-demo.gif)
 
 Turn a supported side button or middle click into an eight-direction shortcut menu:
 
