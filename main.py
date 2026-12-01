@@ -12,8 +12,13 @@ from PySide6.QtWidgets import (
     QSizePolicy, QScrollArea, QTableWidget, QTableWidgetItem, QHeaderView,
     QAbstractItemView,
 )
-from core.engine import Engine, TRIGGERS, parse_macro
+from core.engine import TRIGGERS, parse_macro
+from core.smart_engine import SmartEngine
+from core.foreground import Foreground
+from core.app_profiles import exe_key
+from ui.app_profiles import AppProfiles
 from core.device import scan
+from ui.macro_studio import MacroStudio
 
 STORE = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'FlowStudio' / 'profiles.json'
 DEFAULT = {'Default': {}, 'Productivity': {'Side X1': 'key ctrl+c', 'Side X2': 'key ctrl+v', 'F11 mode': 'key win+shift+s', 'Win+D mode': 'key win+v'}}
@@ -195,7 +200,7 @@ class Window(QMainWindow):
                     for k,v in m.items(): assert k in TRIGGERS and isinstance(v,str); parse_macro(v)
                 self.profiles=p
         except Exception as e: self.load_error=str(e) or 'Invalid profile file'
-        self.engine=Engine(self.logged.emit); self.current=None; self.trigger=None; self.present=False; self.dirty=False; self.loading=False
+        self.foreground=Foreground(); self.engine=SmartEngine(self.logged.emit,self.foreground); self.current=None; self.trigger=None; self.present=False; self.dirty=False; self.loading=False
         root=QWidget(); root.setObjectName('root'); self.setCentralWidget(root)
         shell=QHBoxLayout(root); shell.setContentsMargins(0,0,0,0); shell.setSpacing(0)
         rail=QFrame(); rail.setObjectName('rail'); rail.setFixedWidth(184); shell.addWidget(rail)
@@ -203,17 +208,18 @@ class Window(QMainWindow):
         brand=label('FLOW<span style="color:#b6f36b">.</span>','brand'); brand.setTextFormat(Qt.TextFormat.RichText); nav.addWidget(brand)
         nav.addWidget(label('S T U D I O  /  X S','eyebrow')); nav.addSpacing(24); nav.addWidget(label('WORKSPACE','eyebrow'))
         self.navbuttons=[]
-        for i,(glyph,name) in enumerate([('◈','Button mapping'),('▤','Profiles'),('◎','Device'),('≋','Activity')]):
+        for i,(glyph,name) in enumerate([('◈','Button mapping'),('▤','Profiles'),('◎','Device'),('≋','Activity'),('⌘','Macro Studio'),('⇄','App profiles')]):
             b=button(f'{glyph}   {name}',lambda _=False,j=i:self.navigate(j),'nav'); b.setCheckable(True); nav.addWidget(b); self.navbuttons.append(b)
         nav.addStretch(); nav.addWidget(label('ENGINE','eyebrow')); self.rail_status=label('●  Paused','muted'); nav.addWidget(self.rail_status)
-        nav.addSpacing(8); nav.addWidget(label('FLOW Studio  /  0.5','tiny'))
+        nav.addSpacing(8); nav.addWidget(label('FLOW Studio  /  0.7','tiny'))
         workspace=QWidget(); shell.addWidget(workspace,1); content=QVBoxLayout(workspace); content.setContentsMargins(22,18,22,14); content.setSpacing(12)
         top=QHBoxLayout(); top.setSpacing(12); content.addLayout(top)
         dev=QVBoxLayout(); dev.setSpacing(3); dev.addWidget(label('AMKETTE  /  XS FLOW','eyebrow')); self.device=label('Scanning receiver…','device'); dev.addWidget(self.device); top.addLayout(dev,1)
+        self.live_profile=label('Manual profile','tiny'); self.live_profile.setTextFormat(Qt.TextFormat.PlainText); dev.addWidget(self.live_profile)
         self.status=label('ENGINE OFF','status'); top.addWidget(self.status)
         self.start_btn=button('▶  Start engine',self.start,'primary'); top.addWidget(self.start_btn); self.stop_btn=button('Stop',self.stop); top.addWidget(self.stop_btn)
         self.stack=QStackedWidget(); content.addWidget(self.stack,1)
-        self.build_mapping(); self.build_profiles(); self.build_device(); self.build_activity()
+        self.build_mapping(); self.build_profiles(); self.build_device(); self.build_activity(); self.build_macro_studio(); self.build_app_profiles()
         safe=QFrame(); safe.setObjectName('safety'); sl=QVBoxLayout(safe); sl.setContentsMargins(12,8,12,8); sl.setSpacing(3)
         self.consent=QCheckBox('Enable device-specific driver interception'); sl.addWidget(self.consent)
         disclaimer=label('Amkette receiver only · Stop or Ctrl + Alt + F12 · Driver required','tiny'); disclaimer.setWordWrap(True); sl.addWidget(disclaimer); content.addWidget(safe)
@@ -223,6 +229,7 @@ class Window(QMainWindow):
         self.editor.textChanged.connect(self.edited)
         self.switch_profile(self.combo.currentText()); self.switch_trigger(0); self.navigate(0)
         self.timer=QTimer(self); self.timer.timeout.connect(self.refresh); self.timer.start(2000); self.refresh()
+        self.focus_timer=QTimer(self); self.focus_timer.timeout.connect(self.refresh_focus); self.focus_timer.start(400); self.refresh_focus()
         # Use a local vector-style brand icon; no external asset dependencies.
         pix=QPixmap(48,48); pix.fill(Qt.GlobalColor.transparent)
         r=QSvgRenderer(QByteArray(b'<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect x="1" y="1" width="46" height="46" rx="11" fill="#1a2026"/><path d="M14 12H36V18H21V23H32V29H21V36H14Z" fill="#b6f36b"/></svg>')); p=QPainter(pix); r.render(p); p.end(); icon=QIcon(pix); self.setWindowIcon(icon)
@@ -235,7 +242,7 @@ class Window(QMainWindow):
         w=QWidget(); w.setObjectName('page'); scroll.setWidget(w); l=QVBoxLayout(w); l.setContentsMargins(0,0,1,0); l.setSpacing(12); self.stack.addWidget(scroll); return l
     def build_mapping(self):
         l=self.page(); l.addWidget(heading('01  /  CONFIGURATION','Make it yours.','Choose a control and assign a shortcut or a sequence of actions.'))
-        bar=QHBoxLayout(); bar.addWidget(label('ACTIVE PROFILE','eyebrow')); self.combo=QComboBox(); self.combo.addItems(self.profiles); bar.addWidget(self.combo,1); bar.addWidget(button('+ New',self.new_profile)); self.save_btn=button('Save changes',self.save,'primary'); bar.addWidget(self.save_btn); l.addLayout(bar)
+        bar=QHBoxLayout(); self.profile_label=label('ACTIVE PROFILE','eyebrow'); bar.addWidget(self.profile_label); self.combo=QComboBox(); self.combo.addItems(self.profiles); bar.addWidget(self.combo,1); bar.addWidget(button('+ New',self.new_profile)); self.save_btn=button('Save changes',self.save,'primary'); bar.addWidget(self.save_btn); l.addLayout(bar)
         body=QHBoxLayout(); body.setSpacing(12); l.addLayout(body,1)
         c,cl=card(); c.setMinimumWidth(390)
         cl.addWidget(label('01  /  NUMBERED HOTSPOTS','mapKicker'))
@@ -272,11 +279,35 @@ class Window(QMainWindow):
     def build_activity(self):
         l=self.page(); l.addWidget(heading('04  /  DIAGNOSTICS','Activity','View macro execution, profile saves and engine messages.'))
         c,cl=card(); l.addWidget(c,1); r=QHBoxLayout(); r.addWidget(label('Session log','cardTitle')); r.addStretch(); self.log=QPlainTextEdit(); self.log.setReadOnly(True); self.log.setObjectName('editor'); self.log.document().setMaximumBlockCount(150); r.addWidget(button('Clear log',self.log.clear)); cl.addLayout(r); cl.addWidget(self.log,1)
+    def build_macro_studio(self):
+        l=self.page(); self.studio=MacroStudio(self,STORE.parent / 'macro_library.json'); l.addWidget(self.studio,1)
+    def build_app_profiles(self):
+        l=self.page(); self.apps=AppProfiles(self,STORE.parent / 'app_profiles.json'); l.addWidget(self.apps,1)
+    def update_profile_mode(self):
+        self.profile_label.setText('EDIT PROFILE' if self.apps.auto.isChecked() else 'ACTIVE PROFILE')
+    def refresh_focus(self):
+        if not hasattr(self,'apps'): return
+        try: focus=self.foreground.snapshot()
+        except Exception: focus=None
+        self.apps.observe(focus)
+        if not self.apps.auto.isChecked():
+            message='Manual profile: '+str(self.current or '—')
+        elif self.engine.enabled and self.engine.policy is not None:
+            name=self.engine.policy.choose(focus)
+            exe=exe_key(focus.exe) if name is not None else ''
+            prefix='Live: ' if self.engine.ready else 'Testing: '
+            message=(prefix+name+' · '+exe) if name is not None else prefix+'original input (no macro)'
+        else:
+            message='Automatic profiles · engine off'
+        self.live_profile.setText(message); self.apps.live.setText(message)
     def navigate(self,index):
+        if index!=4 and hasattr(self,'studio') and self.studio.recording: self.studio.finish_recording()
         self.stack.setCurrentIndex(index)
         for i,b in enumerate(self.navbuttons): b.setChecked(i==index)
         if index==1: self.sync_profiles()
         if index==2: self.refresh()
+        if index==4: self.studio.enter()
+        if index==5: self.apps.refresh_choices(); self.refresh_focus()
     def stash(self):
         if self.current and self.trigger: self.profiles[self.current][self.trigger]=self.editor.toPlainText()
     def edited(self):
@@ -314,7 +345,7 @@ class Window(QMainWindow):
         if not ok: return
         name=name.strip()
         if not name or name in self.profiles: QMessageBox.information(self,'Profile name','Enter a unique, nonempty name.'); return
-        self.profiles[name]={}; self.combo.addItem(name); self.combo.setCurrentText(name); self.dirty=True; self.save_btn.setText('Save changes •'); self.navigate(0)
+        self.profiles[name]={}; self.combo.addItem(name); self.combo.setCurrentText(name); self.apps.refresh_choices(); self.dirty=True; self.save_btn.setText('Save changes •'); self.navigate(0)
     def save(self):
         if self.engine.running: self.stop()
         self.stash()
@@ -329,15 +360,20 @@ class Window(QMainWindow):
         self.status.setText('ENGINE ON' if active and ready else 'ENGINE TESTING' if active else 'ENGINE OFF')
         self.rail_status.setText('●  Amkette only' if active and ready else '●  Input test' if active else '●  Paused')
         self.rail_status.setStyleSheet('color:#b6f36b;' if active and ready else 'color:#f0ad7b;' if active else 'color:#98a3ae;')
-        self.start_btn.setEnabled(not active and not self.engine.running); self.stop_btn.setEnabled(active or self.engine.running)
+        recording=getattr(getattr(self,'studio',None),'recording',False)
+        self.start_btn.setEnabled(not recording and not active and not self.engine.running); self.stop_btn.setEnabled(recording or active or self.engine.running)
     def start(self):
+        if getattr(getattr(self,'studio',None),'recording',False): return
         if not self.present or not self.consent.isChecked(): QMessageBox.warning(self,'Start blocked','Connect receiver and explicitly enable device-specific interception.'); return
         self.stop()
         if self.save():
-            try: self.engine.start(); self.logged.emit('Starting device-specific engine.')
+            try:
+                if self.apps.auto.isChecked(): self.apps.configure()
+                self.engine.start(); self.logged.emit('Starting '+('automatic profile' if self.apps.auto.isChecked() else 'device-specific')+' engine.')
             except Exception as e: self.stop(); QMessageBox.warning(self,'Driver error',str(e))
         self.set_engine_status()
     def stop(self):
+        if getattr(getattr(self,'studio',None),'recording',False): self.studio.finish_recording()
         was_active=self.engine.enabled; self.engine.stop(); self.set_engine_status()
         if was_active: self.logged.emit('Engine stopped.')
     def refresh(self):
@@ -353,9 +389,17 @@ class Window(QMainWindow):
         if not self.present and self.engine.running: self.stop()
         self.set_engine_status()
     def closeEvent(self,event):
-        if self.dirty:
+        if self.studio.recording: self.studio.finish_recording()
+        if self.studio.has_draft() and not self.studio.discard_ok(): event.ignore(); return
+        if self.dirty and self.apps.dirty():
+            reply=QMessageBox.question(self,'Unsaved changes','Save both profile edits and application rules before closing?',QMessageBox.StandardButton.Save|QMessageBox.StandardButton.Discard|QMessageBox.StandardButton.Cancel,QMessageBox.StandardButton.Save)
+            if reply==QMessageBox.StandardButton.Cancel or (reply==QMessageBox.StandardButton.Save and not self.apps.save()): event.ignore(); return
+        elif self.dirty:
             reply=QMessageBox.question(self,'Unsaved changes','Save your changes before closing?',QMessageBox.StandardButton.Save|QMessageBox.StandardButton.Discard|QMessageBox.StandardButton.Cancel,QMessageBox.StandardButton.Save)
             if reply==QMessageBox.StandardButton.Cancel or (reply==QMessageBox.StandardButton.Save and not self.save()): event.ignore(); return
+        elif self.apps.dirty():
+            reply=QMessageBox.question(self,'Unsaved app rules','Save application rules before closing?',QMessageBox.StandardButton.Save|QMessageBox.StandardButton.Discard|QMessageBox.StandardButton.Cancel,QMessageBox.StandardButton.Save)
+            if reply==QMessageBox.StandardButton.Cancel or (reply==QMessageBox.StandardButton.Save and not self.apps.save()): event.ignore(); return
         self.stop()
         if self.engine.running:
             QMessageBox.warning(self,'Engine stopping','The driver is still shutting down. Please retry closing.'); event.ignore(); return
@@ -390,7 +434,7 @@ QPushButton#controlCard {text-align:left;background:#1c242c;border:1px solid #30
 QPushButton#controlCard:hover {background:#26332b;border-color:#69874f;}
 QPushButton#controlCard:checked {background:#263426;border-color:#557641;color:#b6f36b;}
 QPushButton#preset {padding:6px 7px;font-size:11px;font-weight:500;}
-QComboBox,QPlainTextEdit,QListWidget,QTableWidget,QLineEdit {background:#11171d;border:1px solid #35414c;border-radius:7px;padding:7px;selection-background-color:#40573a;selection-color:#edfbe4;}
+QComboBox,QPlainTextEdit,QListWidget,QTableWidget,QLineEdit,QSpinBox {background:#11171d;border:1px solid #35414c;border-radius:7px;padding:7px;selection-background-color:#40573a;selection-color:#edfbe4;}
 QComboBox {padding:8px 10px;min-height:18px;}
 QComboBox::drop-down {border:0;width:25px;}
 QComboBox QAbstractItemView {background:#202831;color:#e6e9ed;selection-background-color:#40573a;outline:0;}
