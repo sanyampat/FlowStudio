@@ -48,6 +48,35 @@ def button(text, fn, style=None):
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     return b
 
+class EngineStatus(QLabel):
+    """Non-interactive engine badge with font-independent vector icons."""
+    def __init__(self):
+        super().__init__('PAUSED')
+        self.setObjectName('status')
+        self.setProperty('state', 'off')
+        self.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignHCenter)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.setMinimumWidth(104)
+        self.setAccessibleName('Engine status: paused')
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p.setPen(Qt.PenStyle.NoPen)
+        state = self.property('state')
+        p.setBrush(QColor({'active':'#b6f36b', 'testing':'#f0ad7b'}.get(state, '#a8b2bd')))
+        x, y = 17.0, self.height() / 2.0
+        if state == 'active':
+            p.drawEllipse(QRectF(x-3.5, y-3.5, 7.0, 7.0))
+        elif state == 'testing':
+            for offset in (-4.0, 0.0, 4.0):
+                p.drawEllipse(QRectF(x+offset-1.3, y-1.3, 2.6, 2.6))
+        else:
+            p.drawRoundedRect(QRectF(x-4.0, y-5.5, 3.0, 11.0), 1.0, 1.0)
+            p.drawRoundedRect(QRectF(x+1.0, y-5.5, 3.0, 11.0), 1.0, 1.0)
+        p.end()
+
 def card():
     f = QFrame(); f.setObjectName('card')
     l = QVBoxLayout(f); l.setContentsMargins(16,14,16,14); l.setSpacing(8)
@@ -236,13 +265,14 @@ class Window(QMainWindow):
         for i,(glyph,name) in enumerate([('◈','Button mapping'),('▤','Profiles'),('◎','Device'),('≋','Activity'),('⌘','Macro Studio'),('⇄','App profiles'),('✥','Gestures'),('⚙','Settings'),('◉','Radial menu'),('▥','Diagnostics')]):
             b=button(f'{glyph}   {name}',lambda _=False,j=i:self.navigate(j),'nav'); b.setCheckable(True); b.setAccessibleName(name); nav.addWidget(b); self.navbuttons.append(b)
         nav.addStretch(); nav.addWidget(label('ENGINE','eyebrow')); self.rail_status=label('●  Paused','muted'); nav.addWidget(self.rail_status)
-        nav.addSpacing(8); nav.addWidget(label('FLOW STUDIO  /  0.9.7','tiny'))
+        nav.addSpacing(8); nav.addWidget(label('FLOW STUDIO  /  0.9.7.1','tiny'))
         workspace=QWidget(); self.workspace=workspace; shell.addWidget(workspace,1); content=QVBoxLayout(workspace); self.content=content; content.setContentsMargins(20,14,20,12); content.setSpacing(10)
         header=QFrame(); header.setObjectName("header"); top=QHBoxLayout(header); top.setContentsMargins(14,9,14,9); top.setSpacing(9); content.addWidget(header)
         dev=QVBoxLayout(); dev.setSpacing(3); dev.addWidget(label('AMKETTE  /  XS FLOW','eyebrow')); self.device=label('Scanning receiver…','device'); dev.addWidget(self.device); top.addLayout(dev,1)
         self.live_profile=label('Manual profile','tiny'); self.live_profile.setTextFormat(Qt.TextFormat.PlainText); self.live_profile.setWordWrap(True); self.live_profile.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred); dev.addWidget(self.live_profile)
-        self.status=label('ENGINE OFF','status'); top.addWidget(self.status)
+        self.status=EngineStatus(); top.addWidget(self.status,0,Qt.AlignmentFlag.AlignVCenter)
         self.start_btn=button('▶  Start engine',self.start,'primary'); top.addWidget(self.start_btn); self.stop_btn=button('Stop',self.stop); top.addWidget(self.stop_btn)
+        self.status.setFixedHeight(self.start_btn.sizeHint().height())
         self.stack=QStackedWidget(); self.transition=PageTransition(self.stack); content.addWidget(self.stack,1)
         self.build_mapping(); self.build_profiles(); self.build_device(); self.build_activity(); self.build_macro_studio(); self.build_app_profiles(); self.build_gestures(); self.build_settings(); self.build_radial(); self.build_diagnostics(); self.radial_overlay=Overlay(self)
         self.toast=Toast(workspace); content.addWidget(self.toast)
@@ -548,10 +578,11 @@ class Window(QMainWindow):
     def set_engine_status(self):
         active=self.engine.enabled; ready=self.engine.ready
         previous=self.status.property('state')
-        self.status.setText('●  ACTIVE' if active and ready else '●  STARTING' if active else '○  PAUSED')
+        self.status.setText('ACTIVE' if active and ready else 'STARTING' if active else 'PAUSED')
+        self.status.setAccessibleName('Engine status: '+self.status.text().lower())
         state='active' if active and ready else 'testing' if active else 'off'
         if self.status.property('state')!=state:
-            self.status.setProperty('state',state); self.status.style().unpolish(self.status); self.status.style().polish(self.status)
+            self.status.setProperty('state',state); self.status.style().unpolish(self.status); self.status.style().polish(self.status); self.status.update()
         if state=='active' and previous!='active' and hasattr(self,'toast'): self.toast.notify('Engine active · Amkette receiver only','success')
         self.rail_status.setText('●  Amkette only' if active and ready else '●  Input test' if active else '●  Paused')
         self.rail_status.setStyleSheet('color:#b6f36b;' if active and ready else 'color:#f0ad7b;' if active else 'color:#98a3ae;')
@@ -649,7 +680,7 @@ QLabel#cardTitle {font-size:17px;font-weight:600;color:#f1f4f6;}
 QLabel#muted {color:#a3adb7;font-size:12px;}
 QLabel#tiny {color:#8996a2;font-size:11px;}
 QLabel#device {font-size:13px;font-weight:600;}
-QLabel#status {background:#262d32;border:1px solid #39424a;border-radius:6px;padding:5px 8px;color:#c3ced6;font-size:10px;font-weight:700;}
+QLabel#status {background:#262d32;border:1px solid #39424a;border-radius:8px;padding:0 10px 0 26px;color:#c3ced6;font-size:11px;font-weight:700;}
 QFrame#card {background:#191f26;border:1px solid #303840;border-radius:14px;}
 QFrame#safety {background:#171e20;border:1px solid #33423b;border-radius:10px;}
 QPushButton {background:#242c34;border:1px solid #3b4651;border-radius:7px;padding:9px 13px;font-weight:600;color:#e3e9ed;}
