@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 from PySide6.QtCore import Qt, Signal, QTimer, QByteArray, QRectF, QPointF
-from PySide6.QtGui import QPainter, QIcon, QPixmap, QColor, QPalette, QPainterPath, QPen
+from PySide6.QtGui import QPainter, QIcon, QPixmap, QColor, QPalette, QPainterPath, QPen, QFont
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QFrame, QVBoxLayout, QHBoxLayout,
@@ -64,6 +64,19 @@ REGIONS = [
 SOURCE_SCALE = 2048 / 1240
 CROP_X, CROP_Y = 256, 660
 
+# Logical canvas matches the numbered-callout reference. Image and markers
+# share one aspect-preserving transform so they stay aligned on resize.
+CONTROL_CARDS = [
+    ('Main wheel', 'Click / up / down'),
+    ('Thumb wheel', 'Left / right'),
+    ('Front side button', 'X1 / X2*'),
+    ('Rear side button', 'X2 / X1*'),
+    ('Thumb-rest button*', 'F11 / Win+D*'),
+]
+ANCHORS = [(381,646),(758,542),(747,650),(816,585),(853,818)]
+MARKERS = [(23,146),(518,18),(458,321),(659,97),(653,278)]
+CANVAS_W, CANVAS_H = 710, 344
+
 class MouseMap(QWidget):
     chosen = Signal(int)
     def __init__(self):
@@ -71,127 +84,108 @@ class MouseMap(QWidget):
         self.selected = 0
         self.hovered = None
         self.photo = QPixmap(str(Path(__file__).resolve().parent / 'assets' / 'xs_flow.png'))
-        self.setMinimumHeight(225)
+        self.setMinimumHeight(190)
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.setAccessibleName('Mouse control map; use the macro trigger dropdown for keyboard navigation')
-        self.setAccessibleDescription('Select a physical control. Wheels and the extra button offer multiple triggers. Side button order and extra button location are provisional.')
+        self.setAccessibleName('Numbered mouse control map')
+        self.setAccessibleDescription('Select a numbered marker or a physical control card below. Side button ordering and extra button location are provisional.')
 
-    def bounds(self):
-        if self.photo.isNull():
-            return QRectF()
-        scale = min(max(0, self.width()-14)/self.photo.width(),
-                    max(0, self.height()-20)/self.photo.height())
-        w, h = self.photo.width()*scale, self.photo.height()*scale
-        return QRectF((self.width()-w)/2, (self.height()-h)/2, w, h)
+    def transform(self):
+        scale = min(max(1,self.width()-12)/CANVAS_W, max(1,self.height()-12)/CANVAS_H)
+        return scale, (self.width()-CANVAS_W*scale)/2, (self.height()-CANVAS_H*scale)/2
 
-    def region_path(self, index):
-        b = self.bounds()
-        path = QPainterPath()
-        if b.isEmpty():
-            return path
-        scale = b.width()/self.photo.width()
-        for j,(x,y) in enumerate(REGIONS[index][2]):
-            point = QPointF(b.x()+(x*SOURCE_SCALE-CROP_X)*scale,
-                            b.y()+(y*SOURCE_SCALE-CROP_Y)*scale)
-            if j == 0: path.moveTo(point)
-            else: path.lineTo(point)
-        path.closeSubpath()
-        return path
+    def photo_rect(self):
+        h = 585*self.photo.height()/max(1,self.photo.width())
+        return QRectF(63,(CANVAS_H-h)/2,585,h)
+
+    def anchor(self,index):
+        x,y=ANCHORS[index]; b=self.photo_rect()
+        return QPointF(b.x()+(x*SOURCE_SCALE-CROP_X)*b.width()/max(1,self.photo.width()),
+                       b.y()+(y*SOURCE_SCALE-CROP_Y)*b.height()/max(1,self.photo.height()))
 
     def selected_region(self):
         trigger = TRIGGERS[self.selected]
         return next((i for i,(_,names,_) in enumerate(REGIONS) if trigger in names), None)
 
     def paintEvent(self,event):
-        p = QPainter(self)
+        p=QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.setPen(QPen(QColor('#28323c'),1)); p.setBrush(QColor('#13191f'))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5,0.5,-0.5,-0.5),9,9)
         if self.photo.isNull():
-            p.setPen(QColor('#a3adb7'))
-            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, 'Mouse image missing\nUse the trigger dropdown')
-            p.end()
-            return
-        p.drawPixmap(self.bounds(), self.photo, QRectF(self.photo.rect()))
-        selected = self.selected_region()
-        for i in range(len(REGIONS)):
-            path = self.region_path(i)
-            active, hover = i == selected, i == self.hovered
-            if active or hover:
-                # Soft halo with an exact polygon outline, not a rectangular hitbox.
-                p.setBrush(Qt.BrushStyle.NoBrush)
-                for width, alpha in [(9,18),(6,32),(4,50)]:
-                    glow = QColor(ACCENT); glow.setAlpha(alpha)
-                    p.setPen(QPen(glow,width,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin))
-                    p.drawPath(path)
-            outline = QColor(ACCENT if active or hover else '#d0dce4')
-            outline.setAlpha(255 if active or hover else 130)
-            fill = QColor(ACCENT if active or hover else '#d0dce4')
-            fill.setAlpha(82 if active else 48 if hover else 12)
-            p.setPen(QPen(outline,2 if active or hover else 1.15,Qt.PenStyle.SolidLine,Qt.PenCapStyle.RoundCap,Qt.PenJoinStyle.RoundJoin))
-            p.setBrush(fill)
-            p.drawPath(path)
+            p.setPen(QColor('#a3adb7')); p.drawText(self.rect(),Qt.AlignmentFlag.AlignCenter,'Mouse image missing\nUse the control cards below'); p.end(); return
+        scale, ox, oy=self.transform(); p.translate(ox,oy); p.scale(scale,scale)
+        p.drawPixmap(self.photo_rect(),self.photo,QRectF(self.photo.rect()))
+        selected=self.selected_region()
+        font=QFont('Segoe UI'); font.setPixelSize(20); font.setBold(True); p.setFont(font)
+        # Draw all leader lines before markers, so marker labels are never obscured.
+        for i,(x,y) in enumerate(MARKERS):
+            active=i==selected or i==self.hovered; color=QColor(ACCENT if active else '#a0abb4')
+            anchor=self.anchor(i); p.setPen(QPen(color,2 if active else 1.5)); p.drawLine(QPointF(x,y),anchor)
+            p.setBrush(color); p.setPen(Qt.PenStyle.NoPen); p.drawEllipse(anchor,4,4)
+        for i,(x,y) in enumerate(MARKERS):
+            active=i==selected; hover=i==self.hovered
+            color=QColor(ACCENT if active or hover else '#a0abb4')
+            if hover or active:
+                halo=QColor(ACCENT); halo.setAlpha(40); p.setPen(Qt.PenStyle.NoPen); p.setBrush(halo); p.drawEllipse(QPointF(x,y),24,24)
+            p.setPen(QPen(color,2)); p.setBrush(QColor(ACCENT if active else '#30422a' if hover else '#242e37')); p.drawEllipse(QPointF(x,y),18,18)
+            p.setPen(QColor('#172013' if active else ACCENT if hover else '#e8edf1'))
+            p.drawText(QRectF(x-18,y-18,36,36),Qt.AlignmentFlag.AlignCenter,str(i+1))
         p.end()
 
-    def region_at(self, position):
-        for i in range(len(REGIONS)):
-            if self.region_path(i).contains(position):
-                return i
+    def region_at(self,position):
+        scale,ox,oy=self.transform(); x=(position.x()-ox)/scale; y=(position.y()-oy)/scale
+        # Generous targets for the numbered callouts, plus original control outlines.
+        for i,(mx,my) in enumerate(MARKERS):
+            if (x-mx)**2+(y-my)**2 <= 25**2: return i
+        b=self.photo_rect()
+        if self.photo.isNull(): return None
+        for i,(_,_,points) in enumerate(REGIONS):
+            path=QPainterPath()
+            for j,(px,py) in enumerate(points):
+                q=QPointF(b.x()+(px*SOURCE_SCALE-CROP_X)*b.width()/self.photo.width(),b.y()+(py*SOURCE_SCALE-CROP_Y)*b.height()/self.photo.height())
+                if j==0: path.moveTo(q)
+                else: path.lineTo(q)
+            path.closeSubpath()
+            if path.contains(QPointF(x,y)): return i
         return None
 
     def mouseMoveEvent(self,event):
-        index = self.region_at(event.position())
-        if index != self.hovered:
-            self.hovered = index
+        index=self.region_at(event.position())
+        if index!=self.hovered:
+            self.hovered=index
             self.setCursor(Qt.CursorShape.PointingHandCursor if index is not None else Qt.CursorShape.ArrowCursor)
-            if index is None:
-                self.setToolTip('')
-            else:
-                title, names, _ = REGIONS[index]
-                self.setToolTip(title + '\n' + ' / '.join(NAMES[n] for n in names))
+            self.setToolTip('' if index is None else REGIONS[index][0]+'\n'+' / '.join(NAMES[n] for n in REGIONS[index][1]))
             self.update()
 
     def leaveEvent(self,event):
-        self.hovered = None
-        self.unsetCursor()
-        self.setToolTip('')
-        self.update()
-        super().leaveEvent(event)
+        self.hovered=None; self.unsetCursor(); self.setToolTip(''); self.update(); super().leaveEvent(event)
+
+    def choose_region(self,index,position):
+        title,names,_=REGIONS[index]
+        if len(names)==1:
+            self.chosen.emit(TRIGGERS.index(names[0])); return
+        menu=QMenu(self); header=menu.addAction(title); header.setEnabled(False); menu.addSeparator()
+        choices={}
+        for name in names:
+            action=menu.addAction(NAMES[name]); action.setCheckable(True); action.setChecked(TRIGGERS[self.selected]==name); choices[action]=name
+        result=menu.exec(position)
+        if result in choices: self.chosen.emit(TRIGGERS.index(choices[result]))
+        self.hovered=None; self.update()
 
     def mousePressEvent(self,event):
-        if event.button() != Qt.MouseButton.LeftButton:
-            return super().mousePressEvent(event)
-        index = self.region_at(event.position())
-        if index is None:
-            return
-        title, names, _ = REGIONS[index]
-        if len(names) == 1:
-            self.chosen.emit(TRIGGERS.index(names[0]))
-            return
-        menu = QMenu(self)
-        header = menu.addAction(title)
-        header.setEnabled(False)
-        menu.addSeparator()
-        choices = {}
-        for name in names:
-            action = menu.addAction(NAMES[name])
-            action.setCheckable(True)
-            action.setChecked(TRIGGERS[self.selected] == name)
-            choices[action] = name
-        result = menu.exec(event.globalPosition().toPoint())
-        if result in choices:
-            self.chosen.emit(TRIGGERS.index(choices[result]))
-        self.hovered = None
-        self.update()
+        if event.button()!=Qt.MouseButton.LeftButton: return super().mousePressEvent(event)
+        index=self.region_at(event.position())
+        if index is not None: self.choose_region(index,event.globalPosition().toPoint())
 
     def set_selected(self,index):
-        self.selected = index
-        self.update()
+        self.selected=index; self.update()
 
 class Window(QMainWindow):
     logged=Signal(str)
     def __init__(self):
-        super().__init__(); self.setWindowTitle('FLOW Studio — XS Series'); self.resize(1080,720); self.setMinimumSize(920,620)
+        super().__init__(); self.setWindowTitle('FLOW Studio — XS Series'); self.resize(1180,760); self.setMinimumSize(990,650)
         self.profiles=json.loads(json.dumps(DEFAULT)); self.load_error=None
         try:
             if STORE.exists():
@@ -212,7 +206,7 @@ class Window(QMainWindow):
         for i,(glyph,name) in enumerate([('◈','Button mapping'),('▤','Profiles'),('◎','Device'),('≋','Activity')]):
             b=button(f'{glyph}   {name}',lambda _=False,j=i:self.navigate(j),'nav'); b.setCheckable(True); nav.addWidget(b); self.navbuttons.append(b)
         nav.addStretch(); nav.addWidget(label('ENGINE','eyebrow')); self.rail_status=label('●  Paused','muted'); nav.addWidget(self.rail_status)
-        nav.addSpacing(8); nav.addWidget(label('FLOW Studio  /  0.3 UI','tiny'))
+        nav.addSpacing(8); nav.addWidget(label('FLOW Studio  /  0.4 UI','tiny'))
         workspace=QWidget(); shell.addWidget(workspace,1); content=QVBoxLayout(workspace); content.setContentsMargins(22,18,22,14); content.setSpacing(12)
         top=QHBoxLayout(); top.setSpacing(12); content.addLayout(top)
         dev=QVBoxLayout(); dev.setSpacing(3); dev.addWidget(label('AMKETTE  /  XS FLOW','eyebrow')); self.device=label('Scanning receiver…','device'); dev.addWidget(self.device); top.addLayout(dev,1)
@@ -243,8 +237,23 @@ class Window(QMainWindow):
         l=self.page(); l.addWidget(heading('01  /  CONFIGURATION','Make it yours.','Choose a control and assign a shortcut or a sequence of actions.'))
         bar=QHBoxLayout(); bar.addWidget(label('ACTIVE PROFILE','eyebrow')); self.combo=QComboBox(); self.combo.addItems(self.profiles); bar.addWidget(self.combo,1); bar.addWidget(button('+ New',self.new_profile)); self.save_btn=button('Save changes',self.save,'primary'); bar.addWidget(self.save_btn); l.addLayout(bar)
         body=QHBoxLayout(); body.setSpacing(12); l.addLayout(body,1)
-        c,cl=card(); c.setMinimumWidth(245); cl.addWidget(label('Button map','cardTitle')); cl.addWidget(label('Hover or click a physical control','muted')); self.map=MouseMap(); self.map.chosen.connect(self.select_trigger); cl.addWidget(self.map,1); self.mapcaption=label('5 control regions · 9 triggers\n* Side-button order and extra-button location are provisional.','tiny'); self.mapcaption.setWordWrap(True); cl.addWidget(self.mapcaption); body.addWidget(c, 4)
-        c,cl=card(); c.setMinimumWidth(355); body.addWidget(c,6)
+        c,cl=card(); c.setMinimumWidth(390)
+        cl.addWidget(label('01  /  NUMBERED HOTSPOTS','mapKicker'))
+        cl.addWidget(label('Button map','cardTitle'))
+        cl.addWidget(label('Select a numbered marker','muted'))
+        self.map=MouseMap(); self.map.chosen.connect(self.select_trigger); cl.addWidget(self.map,1)
+        cl.addWidget(label('PHYSICAL CONTROLS','eyebrow'))
+        control_grid=QGridLayout(); control_grid.setSpacing(6); self.control_cards=[]
+        for i,(name,subtitle) in enumerate(CONTROL_CARDS):
+            control=QPushButton(f'{i+1}   {name}\n     {subtitle}'); control.setObjectName('controlCard')
+            control.setCheckable(True); control.setCursor(Qt.CursorShape.PointingHandCursor); control.setMinimumHeight(43)
+            control.setToolTip(REGIONS[i][0]+' — '+' / '.join(NAMES[n] for n in REGIONS[i][1]))
+            control.clicked.connect(lambda _=False,j=i,w=control:self.choose_control(j,w))
+            control_grid.addWidget(control,i//2,i%2); self.control_cards.append(control)
+        cl.addLayout(control_grid)
+        self.mapcaption=label('* Side-button order and F11 / Win+D physical location need verification.','tiny'); self.mapcaption.setWordWrap(True); cl.addWidget(self.mapcaption)
+        body.addWidget(c,5)
+        c,cl=card(); c.setMinimumWidth(340); body.addWidget(c,5)
         row=QHBoxLayout(); row.addWidget(label('Macro editor','cardTitle')); row.addStretch(); self.mapping_badge=label('DEFAULT','status'); row.addWidget(self.mapping_badge); cl.addLayout(row)
         self.selector=QComboBox(); self.selector.addItems([NAMES[t] for t in TRIGGERS]); cl.addWidget(self.selector)
         self.hint=label('','muted'); self.hint.setWordWrap(True); cl.addWidget(self.hint)
@@ -282,10 +291,17 @@ class Window(QMainWindow):
         self.stash(); self.stop(); self.current=name
         if self.trigger: self.display_macro()
         self.sync_profiles()
+    def choose_control(self,index,widget):
+        self.sync_control_cards() # Keep previous selection if popup is dismissed.
+        self.map.choose_region(index,widget.mapToGlobal(widget.rect().bottomLeft()))
+        self.sync_control_cards()
+    def sync_control_cards(self):
+        active=self.map.selected_region()
+        for i,control in enumerate(self.control_cards): control.setChecked(i==active)
     def select_trigger(self,index): self.selector.setCurrentIndex(index)
     def switch_trigger(self,index):
         if index<0: return
-        self.stash(); self.trigger=TRIGGERS[index]; self.map.set_selected(index); self.hint.setText(HINTS[self.trigger]); self.display_macro()
+        self.stash(); self.trigger=TRIGGERS[index]; self.map.set_selected(index); self.sync_control_cards(); self.hint.setText(HINTS[self.trigger]); self.display_macro()
     def sync_profiles(self):
         self.profile_list.clear(); self.profile_list.addItems(self.profiles)
         if self.current in self.profiles: self.profile_list.setCurrentRow(list(self.profiles).index(self.current))
@@ -342,6 +358,7 @@ QWidget { color:#e6e9ed; font-family:"Segoe UI",sans-serif; font-size:13px; }
 QWidget#root,QWidget#page,QScrollArea#pageScroll { background:#101419; }
 QFrame#rail { background:#151a20; border-right:1px solid #292f36; }
 QLabel#brand {font-size:34px;font-weight:800;color:#f4f7f9;}
+QLabel#mapKicker {font-size:10px;font-weight:700;color:#b6f36b;}
 QLabel#eyebrow {font-size:10px;font-weight:700;color:#8e9ba6;}
 QLabel#pageTitle {font-size:29px;font-weight:700;color:#f5f7fa;}
 QLabel#cardTitle {font-size:17px;font-weight:600;color:#f1f4f6;}
@@ -361,6 +378,9 @@ QPushButton#primary:disabled {background:#34412b;border-color:#34412b;color:#859
 QPushButton#nav {text-align:left;background:transparent;border:1px solid transparent;padding:11px 9px;color:#a8b2bd;}
 QPushButton#nav:hover {background:#252d33;}
 QPushButton#nav:checked {background:#263426;border:1px solid #40553a;color:#b6f36b;}
+QPushButton#controlCard {text-align:left;background:#1c242c;border:1px solid #303b45;border-radius:6px;padding:4px 6px;font-size:11px;font-weight:500;}
+QPushButton#controlCard:hover {background:#26332b;border-color:#69874f;}
+QPushButton#controlCard:checked {background:#263426;border-color:#557641;color:#b6f36b;}
 QPushButton#preset {padding:6px 7px;font-size:11px;font-weight:500;}
 QComboBox,QPlainTextEdit,QListWidget,QTableWidget,QLineEdit {background:#11171d;border:1px solid #35414c;border-radius:7px;padding:7px;selection-background-color:#40573a;selection-color:#edfbe4;}
 QComboBox {padding:8px 10px;min-height:18px;}
