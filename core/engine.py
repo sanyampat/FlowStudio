@@ -1,7 +1,7 @@
 import queue, threading, time
 from pynput import keyboard
 import ctypes
-from .interception import Driver, verify_receiver
+from .interception import Driver, verify_receiver, KEY_FILTER_DEFINED
 from .input_policy import Router
 
 TRIGGERS = ['Side X1','Side X2','Middle click','Wheel up','Wheel down','Thumb left','Thumb right','F11 mode','Win+D mode']
@@ -76,7 +76,7 @@ class Engine:
         try:
             # Filter only matched slots; no global keyboard or mouse hooks.
             if {'F11 mode','Win+D mode'} & self.mapping.keys():
-                filters.append(keyslot); driver.filter(keyslot,0xFFFF)
+                filters.append(keyslot); driver.filter(keyslot,KEY_FILTER_DEFINED)
             mask=0
             for names,bits in [(('Middle click',),0x30),(('Side X1',),0xC0),(('Side X2',),0x300),(('Wheel up','Wheel down'),0x400),(('Thumb left','Thumb right'),0x800)]:
                 if set(names)&self.mapping.keys(): mask|=bits

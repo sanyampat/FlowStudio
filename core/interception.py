@@ -7,6 +7,8 @@ from .input_policy import Key, Mouse
 ROOT=Path(__file__).resolve().parents[1]
 TARGET=re.compile(r'VID_32C2&PID_0066(?=$|[&\\#\x00])',re.I)
 PRED=C.CFUNCTYPE(C.c_int,C.c_int)
+# All seven keyboard filter bits defined by interception.h.
+KEY_FILTER_DEFINED=0x007F
 
 class KeyStroke(C.Structure):
     _fields_=[('code',C.c_ushort),('state',C.c_ushort),('information',C.c_uint)]
@@ -19,7 +21,7 @@ class Driver:
         bits=struct.calcsize('P')*8
         path=ROOT/'driver'/('x64' if bits==64 else 'x86')/'interception.dll'
         if not path.is_file(): raise RuntimeError(f'Missing {path}. See SETUP_DRIVER.md.')
-        self.dll=C.CDLL(str(path)) # C API uses cdecl
+        self.dll=C.CDLL(str(path), use_last_error=True) # C API uses cdecl
         self.ctx=None
         for name,restype,argtypes in [
             ('create_context',C.c_void_p,[]),('destroy_context',None,[C.c_void_p]),
@@ -47,9 +49,30 @@ class Driver:
             raise RuntimeError(f'Expected exactly one Amkette keyboard and one mouse slot; found {len(keys)} keyboard / {len(mice)} mouse. Run python -m core.interception. No filters applied.')
         return keys[0],mice[0],found
     def filter(self,slot,mask):
-        pred=PRED(lambda s: int(s==slot))
+        # Keep the exact slot predicate; never fall back to a global filter.
+        if not 1 <= slot <= 20 or not 0 <= mask <= 0xFFFF:
+            raise ValueError('Invalid filter slot or mask.')
+        selected=[]
+        def select(s):
+            if s == slot:
+                selected.append(s)
+                return 1
+            return 0
+        pred=PRED(select)
+        C.set_last_error(0)
         self._set_filter(self.ctx,pred,mask)
-        if self._get_filter(self.ctx,slot)!=mask: raise RuntimeError(f'Could not set filter for slot {slot}.')
+        set_error=C.get_last_error()
+        C.set_last_error(0)
+        actual=self._get_filter(self.ctx,slot)
+        get_error=C.get_last_error()
+        if selected != [slot] or actual != mask:
+            raise RuntimeError(
+                f'Could not verify filter for slot {slot}: '
+                f'requested=0x{mask:04X}, actual=0x{actual:04X}, '
+                f'predicate_matches={selected}, '
+                f'Win32 hints set={set_error}, get={get_error}. '
+                'Driver API does not return IOCTL success; these are diagnostic hints.'
+            )
     def wait(self,ms=25): return self._wait_with_timeout(self.ctx,ms)
     def receive(self,slot):
         raw=KeyStroke() if slot<=10 else MouseStroke()
