@@ -1,6 +1,6 @@
 """Gesture editor using existing FLOW Studio styles and macro language."""
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,QLabel,QComboBox,QCheckBox,QSpinBox,QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QPlainTextEdit,QMessageBox,QAbstractItemView)
+from PySide6.QtWidgets import (QWidget,QFrame,QVBoxLayout,QHBoxLayout,QGridLayout,QLabel,QComboBox,QCheckBox,QSpinBox,QPushButton,QTableWidget,QTableWidgetItem,QHeaderView,QPlainTextEdit,QMessageBox,QAbstractItemView)
 from core.gestures import GestureStore, CONTROLS, MODES, PAIRS, DEFAULTS, LIMITS, rule_key
 from core.engine import parse_macro
 
@@ -19,27 +19,28 @@ class Gestures(QWidget):
         super().__init__(); self.window=window; self.store=None; error=None
         try: self.store=GestureStore(path,parse_macro)
         except Exception as e: error=str(e)
-        root=QVBoxLayout(self); root.setContentsMargins(0,0,0,0); root.setSpacing(10)
+        root=QVBoxLayout(self); root.setContentsMargins(0,0,0,0); root.setSpacing(8)
         root.addWidget(label('07  /  ADVANCED CONTROLS','eyebrow')); root.addWidget(label('Gestures','pageTitle'))
         root.addWidget(label('Add extra actions to side buttons and the middle wheel without changing other devices.','muted'))
         self.enabled=QCheckBox('Enable advanced gestures for this session'); root.addWidget(self.enabled)
         self.enabled.toggled.connect(lambda _:self.window.stop())
         root.addWidget(label('Only buttons with a gesture rule are delayed. Long press and direction trigger on release. Directional movement stays visible; movement capture is experimental.','tiny'))
         row=QHBoxLayout(); row.addWidget(label('PROFILE','eyebrow')); self.profile=QComboBox(); row.addWidget(self.profile,1); root.addLayout(row)
-        self.table=QTableWidget(0,3); self.table.setHorizontalHeaderLabels(['Control','Gesture','Macro']); self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.ResizeToContents); self.table.horizontalHeader().setSectionResizeMode(1,QHeaderView.ResizeMode.ResizeToContents); self.table.horizontalHeader().setSectionResizeMode(2,QHeaderView.ResizeMode.Stretch); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers); self.table.setMinimumHeight(140); root.addWidget(self.table)
+        self.table=QTableWidget(0,3); self.table.setHorizontalHeaderLabels(['Control','Gesture','Macro']); self.table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.ResizeToContents); self.table.horizontalHeader().setSectionResizeMode(1,QHeaderView.ResizeMode.ResizeToContents); self.table.horizontalHeader().setSectionResizeMode(2,QHeaderView.ResizeMode.Stretch); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers); self.table.setMinimumHeight(112); self.table.setAlternatingRowColors(True); self.table.verticalHeader().hide(); root.addWidget(self.table)
         self.table.itemSelectionChanged.connect(self.select_row)
-        form=QGridLayout(); root.addLayout(form)
+        edit_card=QFrame(); edit_card.setObjectName('card'); root.addWidget(edit_card); edit_layout=QVBoxLayout(edit_card); edit_layout.setContentsMargins(14,12,14,12); edit_layout.setSpacing(7); edit_layout.addWidget(label('Gesture assignment','cardTitle'))
+        form=QGridLayout(); edit_layout.addLayout(form)
         self.mode=QComboBox(); self.mode.addItems([*MODES,'Combination']); self.control=QComboBox(); self.control.addItems(CONTROLS)
         form.addWidget(label('GESTURE','eyebrow'),0,0); form.addWidget(label('CONTROL','eyebrow'),0,1); form.addWidget(self.mode,1,0); form.addWidget(self.control,1,1); self.mode.currentTextChanged.connect(self.mode_changed)
         self.library=QComboBox(); form.addWidget(self.library,2,0); form.addWidget(btn('Use library macro',self.use_library),2,1)
-        self.script=QPlainTextEdit(); self.script.setObjectName('editor'); self.script.setPlaceholderText('key ctrl+shift+t\nwait 100\ntext Hello'); self.script.setFixedHeight(95); root.addWidget(self.script)
-        bar=QHBoxLayout(); self.save_rule_btn=btn('Save rule',self.save_rule,'primary'); bar.addWidget(self.save_rule_btn); self.remove_btn=btn('Remove selected',self.remove); bar.addWidget(self.remove_btn); bar.addWidget(btn('Clear editor',self.script.clear)); root.addLayout(bar)
-        root.addWidget(label('GESTURE TIMING','eyebrow')); timing=QGridLayout(); root.addLayout(timing); self.spins={}
+        self.script=QPlainTextEdit(); self.script.setObjectName('editor'); self.script.setPlaceholderText('key ctrl+shift+t\nwait 100\ntext Hello'); self.script.setFixedHeight(75); edit_layout.addWidget(self.script)
+        bar=QHBoxLayout(); self.save_rule_btn=btn('Save rule',self.save_rule,'primary'); bar.addWidget(self.save_rule_btn); self.remove_btn=btn('Remove selected',self.remove); bar.addWidget(self.remove_btn); bar.addWidget(btn('Clear editor',self.script.clear)); edit_layout.addLayout(bar)
+        timing_card=QFrame(); timing_card.setObjectName('card'); root.addWidget(timing_card); timing_layout=QVBoxLayout(timing_card); timing_layout.setContentsMargins(14,12,14,12); timing_layout.addWidget(label('Gesture sensitivity','cardTitle')); timing=QGridLayout(); timing_layout.addLayout(timing); self.spins={}
         for i,(key,caption) in enumerate([('hold_ms','Hold threshold (ms)'),('double_ms','Double gap (ms)'),('chord_ms','Combination gap (ms)'),('distance','Direction threshold (counts)')]):
             spin=QSpinBox(); spin.setRange(*LIMITS[key]); spin.setValue((self.store.settings if self.store else DEFAULTS)[key]); self.spins[key]=spin
             timing.addWidget(label(caption,'tiny'),(i//2)*2,i%2); timing.addWidget(spin,(i//2)*2+1,i%2)
-        self.save_timing_btn=btn('Save timing',self.save_timing); root.addWidget(self.save_timing_btn)
-        root.addWidget(label('Save each rule and timing explicitly, then Start engine. Existing single-tap mappings remain the fallback. Unmapped taps replay as a click; native holds and drags on opted-in buttons are not preserved.','tiny')); root.addStretch()
+        self.save_timing_btn=btn('Save timing',self.save_timing); timing_layout.addWidget(self.save_timing_btn)
+        root.addWidget(label('Save each rule and timing explicitly, then Start engine. Hold to repeat starts after the hold threshold, stops on release (30s max), and must be the only gesture on its button. Existing single-tap mappings remain the fallback. Unmapped taps replay as a click; native holds and drags on opted-in buttons are not preserved.','tiny')); root.addStretch()
         self.profile.currentTextChanged.connect(self.render); self.refresh_choices()
         if error:
             root.addWidget(label('Cannot read gesture settings: '+error,'muted'))

@@ -1,12 +1,12 @@
 """Opt-in, per-profile button gesture rules and deterministic mouse routing."""
-import json, os, tempfile
+import json, os, tempfile, threading
 from dataclasses import dataclass, replace
 from pathlib import Path
 from .input_policy import Mouse, BUTTONS, Router
 
 CONTROLS = ('Side X1','Side X2','Middle click')
 DIRECTIONS = ('Move left','Move right','Move up','Move down')
-MODES = ('Long press','Double press',*DIRECTIONS)
+MODES = ('Long press','Double press','Hold to repeat',*DIRECTIONS)
 PAIRS = tuple(a+' + '+b for i,a in enumerate(CONTROLS) for b in CONTROLS[i+1:])
 BITS = {name:(down,up) for down,up,name in BUTTONS}
 DEFAULTS = {'hold_ms':500,'double_ms':250,'chord_ms':180,'distance':180}
@@ -30,8 +30,16 @@ def validate(settings,rules,parser):
         for key,script in entries.items():
             if not isinstance(key,str) or ' | ' not in key: raise ValueError('Invalid gesture rule.')
             control,mode=key.split(' | ',1); rule_key(control,mode)
-            if not isinstance(script,str) or not script.strip() or len(script)>50000 or not parser(script): raise ValueError('Enter a valid nonempty macro.')
+            if not isinstance(script,str) or not script.strip() or len(script)>50000: raise ValueError('Enter a valid nonempty macro.')
+            steps=parser(script)
+            if not steps: raise ValueError('Enter a valid nonempty macro.')
+            if mode=='Hold to repeat' and any(k in ('launch','script') for k,_ in steps):
+                raise ValueError('Hold-to-repeat cannot launch applications or scripts.')
             clean[profile][key]=script
+        for key in entries:
+            control,mode=key.split(' | ',1)
+            if mode=='Hold to repeat' and any(other!=key and control in other.split(' | ',1)[0].split(' + ') for other in entries):
+                raise ValueError('Hold-to-repeat must be the only gesture on its button. Single-tap mappings are still supported.')
     return dict(settings),clean
 
 class GestureStore:
@@ -74,6 +82,8 @@ class Held:
     x: int = 0
     y: int = 0
     consumed: bool = False
+    repeat_stop: object = None
+    repeat_attempted: bool = False
 
 class GestureRouter(Router):
     """Only opted-in buttons are buffered; movement and other controls pass through.
@@ -83,6 +93,7 @@ class GestureRouter(Router):
     def __init__(self,mapped,enqueue,settings,rules,context,valid,fire_gesture):
         super().__init__(mapped,enqueue)
         self.settings=settings; self.rules=rules; self.context=context; self.valid=valid; self.fire_gesture=fire_gesture
+        self.start_repeat=None
         self.held={}; self.pending={}; self.possible=set().union(*(involved(r) for r in rules.values())) if rules else set()
     def single(self,tap):
         if not self.valid(tap.context): return []
@@ -94,8 +105,15 @@ class GestureRouter(Router):
     def mouse_tick(self,now):
         out=[]
         for h in self.held.values():
-            if not h.consumed and not self.valid(h.context):
+            if (not h.consumed or (h.repeat_stop and not h.repeat_stop.is_set())) and not self.valid(h.context):
+                if h.repeat_stop: h.repeat_stop.set()
                 h.consumed=True; h.first=None
+        for name,h in self.held.items():
+            key=rule_key(name,'Hold to repeat')
+            if self.start_repeat and not h.consumed and not h.repeat_attempted and key in h.rules and now-h.since>=self.settings['hold_ms']/1000:
+                h.repeat_attempted=True; released=threading.Event()
+                if self.start_repeat(h.context,key,released):
+                    h.repeat_stop=released; h.consumed=True
         for name,tap in list(self.pending.items()):
             if not self.valid(tap.context): self.pending.pop(name)
             elif now>=tap.deadline:
@@ -137,6 +155,7 @@ class GestureRouter(Router):
                                     break
             if state&up and name in self.held:
                 state&=~up; h=self.held.pop(name)
+                if h.repeat_stop: h.repeat_stop.set()
                 if h.consumed or not self.valid(h.context): continue
                 tap=Tap(h.context,h.down,Mouse(up,information=m.information),now+self.settings['double_ms']/1000)
                 direction=self.direction(h)

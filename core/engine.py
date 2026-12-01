@@ -4,9 +4,20 @@ import ctypes
 from .interception import Driver, verify_receiver
 from .filter_session import FilterSession, Calibration, KEY_FILTER
 from .input_policy import Router
+from .advanced_macro import parse_extra
 
 TRIGGERS = ['Side X1','Side X2','Middle click','Wheel up','Wheel down','Thumb left','Thumb right','F11 mode','Win+D mode']
 ALIASES = {'win':'cmd','ctrl':'ctrl','shift':'shift','alt':'alt','esc':'esc','enter':'enter','space':'space','tab':'tab','volume_up':'media_volume_up','volume_down':'media_volume_down','mute':'media_volume_mute','play_pause':'media_play_pause'}
+
+def parse_keys(arg):
+    keys=[]
+    for token in arg.lower().split('+'):
+        token=token.strip(); name=ALIASES.get(token,token)
+        if len(token)==1: keys.append(token)
+        elif hasattr(keyboard.Key,name): keys.append(getattr(keyboard.Key,name))
+        else: raise ValueError('Unknown key: '+token)
+    return keys
+
 
 def parse_macro(text):
     steps=[]
@@ -19,24 +30,22 @@ def parse_macro(text):
             if not 0<=n<=10000: raise ValueError('Wait must be 0–10000 ms')
             steps.append(('wait',n))
         elif command == 'text' and arg: steps.append(('text',arg))
-        elif command == 'key' and arg:
-            keys=[]
-            for token in arg.lower().split('+'):
-                token=token.strip(); name=ALIASES.get(token,token)
-                if len(token)==1: keys.append(token)
-                elif hasattr(keyboard.Key,name): keys.append(getattr(keyboard.Key,name))
-                else: raise ValueError('Unknown key: '+token)
-            steps.append(('key',keys))
-        else: raise ValueError('Use key, text, or wait: '+line)
+        elif command == 'key' and arg: steps.append(('key',parse_keys(arg)))
+        else:
+            if command=='repeat' and steps: raise ValueError('repeat must be the first action.')
+            steps.append(parse_extra(command,arg,parse_keys))
     if len(steps)>100: raise ValueError('Maximum 100 steps')
+    if len(steps)==1 and steps[0][0]=='repeat': raise ValueError('Add actions after repeat.')
     return steps
 
 class Engine:
     def __init__(self, log):
         self.log=log; self.mapping={}; self.enabled=False; self.ready=False
         self.cancel=threading.Event(); self.thread=None; self.player=None
-        self.jobs=queue.Queue(32)
+        self.jobs=self.make_jobs()
         self.verify_startup=True
+
+    def make_jobs(self): return queue.Queue(32)
 
     @property
     def running(self):
@@ -57,7 +66,7 @@ class Engine:
             session.prepare()
         except Exception:
             driver.close(); raise
-        self.cancel=threading.Event(); self.jobs=queue.Queue(32); self.enabled=True; self.ready=False
+        self.cancel=threading.Event(); self.jobs=self.make_jobs(); self.enabled=True; self.ready=False
         self.player=threading.Thread(target=self.worker,daemon=True,name='FLOW macros')
         self.thread=threading.Thread(target=self.capture,args=(driver,session,keyslot,mouseslot,identities),daemon=True,name='FLOW receiver')
         self.player.start(); self.thread.start()

@@ -1,7 +1,7 @@
 """Application rule editor, independent of the button mapping editor."""
 import os
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QCheckBox,QComboBox,QLineEdit,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView,QFileDialog,QMessageBox)
+from PySide6.QtWidgets import (QWidget,QFrame,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QCheckBox,QComboBox,QLineEdit,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView,QFileDialog,QMessageBox)
 from core.app_profiles import Rules, exe_key
 
 
@@ -16,20 +16,22 @@ class AppProfiles(QWidget):
             self.rules=Rules(path,window.profiles); self.links=dict(self.rules.links)
         except Exception as e:
             self.rules=None; self.error=str(e)
-        l=QVBoxLayout(self); l.setContentsMargins(0,0,0,0); l.setSpacing(12)
+        l=QVBoxLayout(self); l.setContentsMargins(0,0,0,0); l.setSpacing(9)
         l.addWidget(label('06  /  AUTOMATION','eyebrow')); l.addWidget(label('Smart profiles','pageTitle'))
         l.addWidget(label('Switch button mappings as you move between applications. Your editing profile stays independent of the live profile.'))
-        self.auto=QCheckBox('Enable automatic application profiles'); l.addWidget(self.auto); self.auto.toggled.connect(self.toggle)
-        self.live=label('Manual mode','cardTitle'); l.addWidget(self.live)
-        self.last=label('Last external app: —'); l.addWidget(self.last)
-        row=QHBoxLayout(); row.addWidget(label('Fallback profile'),0); self.fallback=QComboBox(); row.addWidget(self.fallback,1); l.addLayout(row)
-        l.addWidget(label('Unlinked applications use the fallback. Unknown executable or FLOW Studio itself: original input.'))
-        self.table=QTableWidget(0,2); self.table.setHorizontalHeaderLabels(['Executable','Profile']); self.table.verticalHeader().hide(); self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection); self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers); self.table.itemSelectionChanged.connect(self.select_rule); l.addWidget(self.table,1)
+        status_card=QFrame(); status_card.setObjectName('card'); l.addWidget(status_card); status_layout=QVBoxLayout(status_card); status_layout.setContentsMargins(14,12,14,12); status_layout.setSpacing(7)
+        self.auto=QCheckBox('Enable automatic application profiles'); status_layout.addWidget(self.auto); self.auto.toggled.connect(self.toggle)
+        self.live=label('Manual mode','cardTitle'); status_layout.addWidget(self.live)
+        self.last=label('Last external app: —'); status_layout.addWidget(self.last)
+        row=QHBoxLayout(); row.addWidget(label('Fallback profile'),0); self.fallback=QComboBox(); row.addWidget(self.fallback,1); status_layout.addLayout(row)
+        status_layout.addWidget(label('Unlinked applications use the fallback. Unknown executable or FLOW Studio itself: original input.'))
+        self.table=QTableWidget(0,2); self.table.setHorizontalHeaderLabels(['Executable','Profile']); self.table.verticalHeader().hide(); self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection); self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers); self.table.itemSelectionChanged.connect(self.select_rule); self.table.setMinimumHeight(110); self.table.setAlternatingRowColors(True); l.addWidget(self.table,1)
+        editor=QFrame(); editor.setObjectName('card'); l.addWidget(editor); form=QVBoxLayout(editor); form.setContentsMargins(14,12,14,12); form.setSpacing(7); form.addWidget(label('Link an application','cardTitle'))
         row=QHBoxLayout(); self.exe=QLineEdit(); self.exe.setPlaceholderText('Code.exe'); row.addWidget(self.exe,2)
         browse=QPushButton('Browse…'); browse.clicked.connect(self.browse); row.addWidget(browse)
-        use=QPushButton('Use last app'); use.clicked.connect(self.use_last); row.addWidget(use); l.addLayout(row)
-        row=QHBoxLayout(); self.target=QComboBox(); row.addWidget(self.target,1); self.add_btn=QPushButton('Add / update rule'); self.add_btn.clicked.connect(self.add); row.addWidget(self.add_btn); self.remove_btn=QPushButton('Remove selected'); self.remove_btn.clicked.connect(self.remove); row.addWidget(self.remove_btn); l.addLayout(row)
-        self.save_btn=QPushButton('Save rules'); self.save_btn.setObjectName('primary'); self.save_btn.clicked.connect(self.save); l.addWidget(self.save_btn)
+        use=QPushButton('Use last app'); use.clicked.connect(self.use_last); row.addWidget(use); form.addLayout(row)
+        row=QHBoxLayout(); self.target=QComboBox(); row.addWidget(self.target,1); self.add_btn=QPushButton('Add / update rule'); self.add_btn.clicked.connect(self.add); row.addWidget(self.add_btn); self.remove_btn=QPushButton('Remove selected'); self.remove_btn.clicked.connect(self.remove); row.addWidget(self.remove_btn); form.addLayout(row)
+        self.save_btn=QPushButton('Save rules'); self.save_btn.setObjectName('primary'); self.save_btn.clicked.connect(self.save); form.addWidget(self.save_btn)
         l.addWidget(label('Rules match executable filenames, case-insensitively. Save rules and start the engine once; switching apps does not restart it. Editing or saving rules stops the engine.','tiny'))
         self.refresh_choices(initial=True); self.render(); self.fallback.activated.connect(lambda _index: self.window.stop())
         if self.error:

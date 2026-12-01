@@ -8,7 +8,8 @@ from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFrame, QLabel,
     QCheckBox, QComboBox, QSpinBox, QPushButton, QTableWidget, QTableWidgetItem,
-    QHeaderView, QAbstractItemView, QPlainTextEdit, QApplication, QMessageBox)
+    QHeaderView, QAbstractItemView, QPlainTextEdit, QApplication, QMessageBox, QTabWidget, QScrollArea)
+from ui.premium import AdaptiveRow
 from core.dpi_monitor import monitor, STAGES
 from core.telemetry import (TelemetryState, query_status, load_settings, save_settings,
                             DEFAULT_SETTINGS, INTERVALS, MODES, STATUS_REQUEST)
@@ -44,15 +45,21 @@ class Hardware(QWidget):
         except Exception as e:
             settings = DEFAULT_SETTINGS.copy(); self.settings_error = str(e)
         layout = QVBoxLayout(self); layout.setContentsMargins(0,0,0,0); layout.setSpacing(12)
-        c = card(layout,'Receiver / live status')
+        tabs=QTabWidget(); self.tabs=tabs; tabs.setDocumentMode(True); tabs.setMinimumHeight(270); layout.addWidget(tabs,1)
+        def tab(name):
+            scroll=QScrollArea(); scroll.setWidgetResizable(True); scroll.setObjectName('pageScroll'); panel=QWidget(); panel.setObjectName('page'); inner=QVBoxLayout(panel); inner.setContentsMargins(12,12,12,12); inner.setSpacing(10); scroll.setWidget(panel); tabs.addTab(scroll,name); return inner
+        live_layout=tab('Live device'); self.live_row=AdaptiveRow(960); live_layout.addLayout(self.live_row); live_layout.addStretch(1)
+        receiver=QWidget(); receiver_layout=QVBoxLayout(receiver); receiver_layout.setContentsMargins(0,0,0,0); self.live_row.addWidget(receiver,1)
+        c = card(receiver_layout,'Receiver / live status')
         self.connection = label('Scanning receiver…','device'); c.addWidget(self.connection)
         c.addWidget(label('USB 2.4 GHz  ·  VID 32C2 / PID 0066  ·  Vendor collection FFB5:0001'))
         self.table = QTableWidget(0,3); self.table.setHorizontalHeaderLabels(['Collection','Usage page : usage','Interface'])
         self.table.verticalHeader().hide(); self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers); self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.table.setMinimumHeight(205); c.addWidget(self.table)
+        self.table.setMinimumHeight(194); self.table.setAlternatingRowColors(True); c.addWidget(self.table)
         c.addWidget(button('Refresh receiver',window.refresh))
-        c = card(layout,'Sensitivity / live DPI stage')
+        sensitivity=QWidget(); sensitivity_layout=QVBoxLayout(sensitivity); sensitivity_layout.setContentsMargins(0,0,0,0); self.live_row.addWidget(sensitivity,1)
+        c = card(sensitivity_layout,'Sensitivity / live DPI stage')
         self.live_value = label('—','pageTitle'); c.addWidget(self.live_value)
         self.live_detail = label('Enable monitoring, then press the physical DPI button.'); c.addWidget(self.live_detail)
         row = QHBoxLayout(); self.stage_labels = []
@@ -63,7 +70,7 @@ class Hardware(QWidget):
         self.live = QCheckBox('Enable live DPI monitoring (this session only)'); c.addWidget(self.live)
         self.live.toggled.connect(self.toggle_live)
         c.addWidget(label('* Nominal DPI values inferred from advertised stages; LED colour and index observed. Press the physical DPI button to change sensitivity.','tiny'))
-        c = card(layout,'Battery / experimental telemetry')
+        battery_layout=tab('Battery diagnostics'); c = card(battery_layout,'Battery / experimental telemetry')
         self.value = label('—','pageTitle'); c.addWidget(self.value)
         self.detail = label('No sample yet.'); c.addWidget(self.detail)
         c.addWidget(label('The firmware byte may remain at 56% even when battery charge changes. This is not a validated battery meter. No low-battery alerts are generated.','tiny'))
@@ -79,7 +86,7 @@ class Hardware(QWidget):
         self.history.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch); self.history.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.history.setMinimumHeight(150); c.addWidget(self.history)
         c.addWidget(button('Copy session diagnostics',self.copy_diagnostics))
-        c = card(layout,'Device settings / physical controls')
+        prefs_layout=tab('Preferences'); c = card(prefs_layout,'Device settings / physical controls')
         c.addWidget(label('DPI and extra-button mode are controlled on the mouse. Record your known settings here; these notes do not read or change the hardware.'))
         row = QHBoxLayout(); row.addWidget(label('DPI note')); self.dpi = QComboBox(); self.dpi.addItem('Unknown',0); [self.dpi.addItem(f'{n} DPI',n) for n in (400,800,1600,2400,3200)]; old=settings['dpi_note']; self.dpi.addItem(f'{old} DPI (legacy note)',old) if self.dpi.findData(old)<0 else None; self.dpi.setCurrentIndex(self.dpi.findData(old)); row.addWidget(self.dpi,1); c.addLayout(row)
         row = QHBoxLayout(); row.addWidget(label('Extra-button mode note')); self.mode = QComboBox(); self.mode.addItems(list(MODES)); self.mode.setCurrentText(settings['mode_note']); row.addWidget(self.mode,1); c.addLayout(row)
@@ -87,7 +94,7 @@ class Hardware(QWidget):
         row = QHBoxLayout(); row.addWidget(button('Save hardware preferences',self.save)); row.addWidget(button('Open Windows mouse settings',self.windows_settings)); c.addLayout(row)
         c.addWidget(label('Windows mouse settings affect other pointing devices as well. FLOW Studio does not change them automatically.','tiny'))
         self.prefs_status = label('Preferences loaded.' if not self.settings_error else 'Preferences could not be loaded; original file preserved until Save.','tiny'); c.addWidget(self.prefs_status)
-        layout.addStretch(1)
+        prefs_layout.addStretch(1)
         self.timer = QTimer(self); self.timer.timeout.connect(self.tick); self.timer.start(250)
         self.interval.currentIndexChanged.connect(self.interval_changed)
         self.render()
@@ -232,7 +239,7 @@ class Hardware(QWidget):
     def save(self):
         try:
             save_settings(self.path,{'interval_seconds':self.interval.currentData(),'dpi_note':self.dpi.currentData(),'mode_note':self.mode.currentText()})
-            self.prefs_status.setText('Preferences saved locally. No hardware settings changed.')
+            self.prefs_status.setText('Preferences saved locally. No hardware settings changed.'); self.window.logged.emit('Hardware preferences saved locally.')
         except Exception as e: QMessageBox.warning(self,'Could not save preferences',str(e))
 
     def windows_settings(self):
