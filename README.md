@@ -45,6 +45,40 @@ The goal is simple: make everyday shortcuts and repetitive workflows accessible 
 | Background operation | Use the system tray, optional startup, controlled receiver recovery and emergency stop. |
 | Windows packaging | Build a standalone x64 application and installer; preserve existing user data when upgrading. |
 
+## Screenshots
+
+### Button Mapping
+
+![Button Mapping](docs/screenshots/button-mapping.png)
+
+### Macro Studio
+
+![Macro Studio](docs/screenshots/macro-studio.png)
+
+### Smart Profiles
+
+![Smart Profiles](docs/screenshots/smart-profiles.png)
+
+### Advanced Gestures
+
+![Gestures](docs/screenshots/gestures.png)
+
+### Radial Quick Actions
+
+![Radial Menu](docs/screenshots/radial-menu.png)
+
+### Hardware Intelligence
+
+![Hardware](docs/screenshots/hardware.png)
+
+### Performance & Diagnostics
+
+![Diagnostics](docs/screenshots/diagnostics.png)
+
+### Application Settings
+
+![Settings](docs/screenshots/settings.png)
+
 ## Radial Quick Actions
 
 Turn a supported side button or middle click into an eight-direction shortcut menu:
