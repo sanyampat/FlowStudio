@@ -325,7 +325,11 @@ class Window(QMainWindow):
             self.engine.configure(self.profiles[self.current]); self.dirty=False; self.save_btn.setText('Save changes'); self.logged.emit('Profile saved: '+self.current); return True
         except Exception as e: QMessageBox.warning(self,'Invalid macro or save error',str(e)); return False
     def set_engine_status(self):
-        active=self.engine.enabled; self.status.setText('ENGINE ON' if active else 'ENGINE OFF'); self.rail_status.setText('●  Amkette only' if active else '●  Paused'); self.rail_status.setStyleSheet('color:#b6f36b;' if active else 'color:#98a3ae;'); self.start_btn.setEnabled(not active and not self.engine.running); self.stop_btn.setEnabled(active or self.engine.running)
+        active=self.engine.enabled; ready=self.engine.ready
+        self.status.setText('ENGINE ON' if active and ready else 'ENGINE TESTING' if active else 'ENGINE OFF')
+        self.rail_status.setText('●  Amkette only' if active and ready else '●  Input test' if active else '●  Paused')
+        self.rail_status.setStyleSheet('color:#b6f36b;' if active and ready else 'color:#f0ad7b;' if active else 'color:#98a3ae;')
+        self.start_btn.setEnabled(not active and not self.engine.running); self.stop_btn.setEnabled(active or self.engine.running)
     def start(self):
         if not self.present or not self.consent.isChecked(): QMessageBox.warning(self,'Start blocked','Connect receiver and explicitly enable device-specific interception.'); return
         self.stop()

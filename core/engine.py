@@ -1,7 +1,8 @@
 import queue, threading, time
 from pynput import keyboard
 import ctypes
-from .interception import Driver, verify_receiver, KEY_FILTER_DEFINED
+from .interception import Driver, verify_receiver
+from .filter_session import FilterSession, Calibration, KEY_FILTER
 from .input_policy import Router
 
 TRIGGERS = ['Side X1','Side X2','Middle click','Wheel up','Wheel down','Thumb left','Thumb right','F11 mode','Win+D mode']
@@ -32,7 +33,7 @@ def parse_macro(text):
 
 class Engine:
     def __init__(self, log):
-        self.log=log; self.mapping={}; self.enabled=False
+        self.log=log; self.mapping={}; self.enabled=False; self.ready=False
         self.cancel=threading.Event(); self.thread=None; self.player=None
         self.jobs=queue.Queue(32)
 
@@ -51,44 +52,56 @@ class Engine:
         driver=Driver()
         try:
             keyslot,mouseslot,identities=driver.targets()
-            if any(driver._get_filter(driver.ctx,s) for s in identities):
-                raise RuntimeError('An existing interception filter is active. Close other remappers first.')
+            session=FilterSession(driver,identities)
+            session.prepare()
         except Exception:
             driver.close(); raise
-        self.cancel=threading.Event(); self.jobs=queue.Queue(32); self.enabled=True
+        self.cancel=threading.Event(); self.jobs=queue.Queue(32); self.enabled=True; self.ready=False
         self.player=threading.Thread(target=self.worker,daemon=True,name='FLOW macros')
-        self.thread=threading.Thread(target=self.capture,args=(driver,keyslot,mouseslot,identities),daemon=True,name='FLOW receiver')
+        self.thread=threading.Thread(target=self.capture,args=(driver,session,keyslot,mouseslot,identities),daemon=True,name='FLOW receiver')
         self.player.start(); self.thread.start()
 
     def enqueue(self,name):
-        if not self.enabled or self.cancel.is_set() or name not in self.mapping: return False
+        if not self.enabled or not self.ready or self.cancel.is_set() or name not in self.mapping: return False
         try: self.jobs.put_nowait((name,self.mapping[name])); return True
         except queue.Full: return False
 
     def stop(self):
-        self.enabled=False; self.cancel.set()
+        self.enabled=False; self.ready=False; self.cancel.set()
         for thread in (self.thread,self.player):
             if thread and thread is not threading.current_thread() and thread.is_alive(): thread.join(timeout=1)
 
-    def capture(self,driver,keyslot,mouseslot,identities):
+    def capture(self,driver,session,keyslot,mouseslot,identities):
         router=Router(self.mapping,self.enqueue)
         filters=[]
         try:
             # Filter only matched slots; no global keyboard or mouse hooks.
             if {'F11 mode','Win+D mode'} & self.mapping.keys():
-                filters.append(keyslot); driver.filter(keyslot,KEY_FILTER_DEFINED)
+                filters.append(keyslot)
+                verified=session.apply(keyslot,KEY_FILTER)
+                self.log(f'Keyboard slot {keyslot}: SET succeeded; readback {"verified" if verified else "unavailable"}.')
             mask=0
             for names,bits in [(('Middle click',),0x30),(('Side X1',),0xC0),(('Side X2',),0x300),(('Wheel up','Wheel down'),0x400),(('Thumb left','Thumb right'),0x800)]:
                 if set(names)&self.mapping.keys(): mask|=bits
             if mask:
-                filters.append(mouseslot); driver.filter(mouseslot,mask)
-            self.log(f'Device-specific filters ready: keyboard {keyslot}, mouse {mouseslot}.')
+                filters.append(mouseslot)
+                verified=session.apply(mouseslot,mask)
+                self.log(f'Mouse slot {mouseslot}: SET succeeded; readback {"verified" if verified else "unavailable"}.')
+            if not filters:
+                raise RuntimeError('No supported mapped controls found.')
+            calibration=Calibration(filters)
+            deadline=time.monotonic()+30
+            self.log('PASSTHROUGH TEST (30s): press and release a mapped control on each listed interface. First events remain normal.')
+            if keyslot in filters: self.log('Test keyboard interface: press and release the mouse extra button (F11 or Win+D mode).')
+            if mouseslot in filters: self.log('Test mouse interface: press/release a mapped mouse button or turn a mapped wheel.')
             next_check=0
             state=ctypes.windll.user32.GetAsyncKeyState
             while not self.cancel.is_set():
                 if all(state(v)&0x8000 for v in (0x11,0x12,0x7B)):
                     self.log('Emergency stop: Ctrl+Alt+F12.'); break
                 now=time.monotonic()
+                if not self.ready and now>=deadline:
+                    raise RuntimeError('Passthrough test timed out; no macros activated. Retry and test each requested interface.')
                 if now>=next_check:
                     verify_receiver()
                     if any(driver.identity(s)!=i for s,i in identities.items()): raise RuntimeError('Receiver identity changed; reconnect and restart.')
@@ -101,20 +114,33 @@ class Engine:
                     if slot not in filters or driver.identity(slot)!=identities.get(slot):
                         driver.send(slot,event); raise RuntimeError('Unexpected source; input forwarded and engine stopped.')
                     if self.cancel.is_set(): driver.send(slot,event); break
+                    if not self.ready:
+                        # Never suppress or run a macro during the live test.
+                        driver.send(slot,event)
+                        before=set(calibration.seen)
+                        passed=calibration.observe(slot,event)
+                        for confirmed in sorted(calibration.seen-before):
+                            self.log(f'Live input received and forwarded: slot {confirmed}.')
+                        if passed:
+                            self.ready=True
+                            self.log('PASSTHROUGH PASS — device-specific macro engine active. Press again to test a macro.')
+                        continue
                     if slot==keyslot:
                         for out in router.key(event,time.monotonic()): driver.send(slot,out)
                     elif slot==mouseslot:
                         out=router.mouse(event)
                         if out is not None: driver.send(slot,out)
-                if keyslot in filters:
+                if self.ready and keyslot in filters:
                     for out in router.expire(time.monotonic()): driver.send(keyslot,out)
         except Exception as exc:
             self.log('Interception stopped: '+str(exc))
         finally:
-            self.enabled=False; self.cancel.set()
+            self.enabled=False; self.ready=False; self.cancel.set()
             # Always attempt to remove every filter, even after an error.
             for slot in filters:
-                try: driver.filter(slot,0)
+                try:
+                    verified=session.clear(slot)
+                    self.log(f'Filter reset requested successfully on slot {slot}; readback {"verified" if verified else "unavailable"}.')
                 except Exception as exc: self.log('Filter cleanup warning: '+str(exc))
             # Drain any remaining queued events unchanged (bounded).
             try:
