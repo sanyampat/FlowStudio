@@ -93,9 +93,11 @@ class Engine:
     def tick_mouse(self,router,now): return []
 
     def capture(self,driver,session,keyslot,mouseslot,identities):
-        router=self.make_router()
+        diag=getattr(self,"metrics",None)
+        reason="capture_error"
         filters=[]
         try:
+            router=self.make_router()
             # Filter only matched slots; no global keyboard or mouse hooks.
             if {'F11 mode','Win+D mode'} & self.mapping.keys():
                 filters.append(keyslot)
@@ -124,23 +126,31 @@ class Engine:
                     raise RuntimeError('Receiver identity changed before activation.')
                 if self.cancel.is_set(): return
                 self.ready=True
+                if diag: diag.ready()
                 self.log('Fast start: filters requested successfully; manual passthrough skipped. Device-specific macros active.')
             next_check=0
             state=ctypes.windll.user32.GetAsyncKeyState
             while not self.cancel.is_set():
+                if diag: diag.beat("capture")
                 if all(state(v)&0x8000 for v in (0x11,0x12,0x7B)):
+                    if diag: diag.stop('emergency')
                     self.log('Emergency stop: Ctrl+Alt+F12.'); break
                 now=time.monotonic()
                 if not self.ready and now>=deadline:
                     raise RuntimeError('Passthrough test timed out; no macros activated. Retry and test each requested interface.')
                 if now>=next_check:
-                    verify_receiver()
+                    try: verify_receiver()
+                    except Exception:
+                        reason="receiver_check_failed"
+                        raise
                     if any(driver.identity(s)!=i for s,i in identities.items()): raise RuntimeError('Receiver identity changed; reconnect and restart.')
                     next_check=now+1
                 slot=driver.wait(25)
                 if slot:
                     event=driver.receive(slot)
-                    if event is None: raise RuntimeError('Driver receive failed or device disconnected.')
+                    if event is None:
+                        reason='receiver_check_failed'
+                        raise RuntimeError('Driver receive failed or device disconnected.')
                     # Fail open on an unexpected slot or identity change.
                     if slot not in filters or driver.identity(slot)!=identities.get(slot):
                         driver.send(slot,event); raise RuntimeError('Unexpected source; input forwarded and engine stopped.')
@@ -154,12 +164,15 @@ class Engine:
                             self.log(f'Live input received and forwarded: slot {confirmed}.')
                         if passed:
                             self.ready=True
+                            if diag: diag.ready()
                             self.log('PASSTHROUGH PASS — device-specific macro engine active. Press again to test a macro.')
                         continue
+                    event_start=time.perf_counter() if diag else 0
                     if slot==keyslot:
                         for out in router.key(event,time.monotonic()): driver.send(slot,out)
                     elif slot==mouseslot:
                         for out in self.route_mouse(router,event,time.monotonic()): driver.send(slot,out)
+                    if diag: diag.sample("input_ms",time.perf_counter()-event_start); diag.inc("input_reports")
                 if self.ready and mouseslot in filters:
                     for out in self.tick_mouse(router,time.monotonic()): driver.send(mouseslot,out)
                 if self.ready and keyslot in filters:
@@ -167,6 +180,7 @@ class Engine:
         except Exception as exc:
             self.log('Interception stopped: '+str(exc))
         finally:
+            if diag: diag.stop(reason)
             self.enabled=False; self.ready=False; self.cancel.set()
             # Always attempt to remove every filter, even after an error.
             for slot in filters:

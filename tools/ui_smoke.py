@@ -18,7 +18,7 @@ def settle(ms=200):
 app=QApplication([]); main.configure_app(app)
 with tempfile.TemporaryDirectory() as tmp, patch.object(main,'STORE',Path(tmp)/'profiles.json'), patch.object(main,'Foreground',NoForeground), patch.object(main,'scan',return_value=[]), patch.object(settings,'read_startup',return_value=None), patch.object(settings,'write_startup') as registry:
     w=main.Window(); w.show(); settle()
-    assert w.stack.count()==8
+    assert w.stack.count()==10
     assert not w.allow_launch.isChecked()
     assert w.studio.record_mode.count()==2
     assert w.studio.action_kind.findData('mousedown')>=0
@@ -30,8 +30,10 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(main,'STORE',Path(tmp)/'
     w.studio.set_lines([])
     assert not w.engine.enabled and not w.consent.isChecked() and not w.verify_startup.isChecked()
     assert not w.studio.recording and not w.hardware.live.isChecked() and not w.hardware.auto.isChecked()
-    for index in range(8):
+    for index in range(10):
         w.navigate(index); settle(); assert w.stack.currentIndex()==index and w.navbuttons[index].isChecked()
+    assert not w.radial.enabled.isChecked() and not w.radial_overlay.isVisible()
+    w.navigate(8); w.radial.slot_label.setText("Test"); w.radial.script.setPlainText("text hello"); w.radial.save_slot(); assert w.radial.store.profiles[w.radial.profile.currentText()]["slots"]["N"]["label"]=="Test"
     w.navigate(0); w.resize(900,700); settle(); assert w.mapping_row.direction()==QBoxLayout.Direction.TopToBottom
     w.resize(1360,870); settle(); assert w.mapping_row.direction()==QBoxLayout.Direction.LeftToRight
     w.navigate(2); assert w.hardware.tabs.count()==3

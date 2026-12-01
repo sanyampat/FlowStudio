@@ -6,7 +6,7 @@ from uuid import uuid4
 
 DEFAULTS = dict(start_in_tray=False, close_to_tray=False, auto_engine=False,
                 smart_profiles=False, gestures=False, live_dpi=False,
-                manual_verification=False, pause_hotkey=False, auto_backup=True,
+                manual_verification=False, pause_hotkey=False, auto_backup=True, auto_reconnect=False,
                 active_profile='Default')
 RUN_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
 RUN_NAME = 'FLOW Studio'

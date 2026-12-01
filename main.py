@@ -16,7 +16,10 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QFileDialog,
 )
 from core.engine import TRIGGERS, parse_macro
-from core.advanced_engine import AdvancedEngine
+from core.diagnostic_engine import DiagnosticEngine, Watchdog
+from core.diagnostics import DiagnosticLog, CrashMarker, ReconnectPolicy, working_set, latest_valid_backup
+from ui.diagnostics import Diagnostics
+from ui.radial import RadialPage, Overlay
 from ui.gestures import Gestures
 from ui.hardware import Hardware
 from core.foreground import Foreground
@@ -205,6 +208,7 @@ class Window(QMainWindow):
     def __init__(self):
         super().__init__(); self.setWindowTitle('FLOW Studio — XS Series'); self.resize(1360,870); self.setMinimumSize(820,580)
         if not NATIVE: self.setWindowFlag(Qt.WindowType.FramelessWindowHint,True)
+        self.crash_marker=CrashMarker(STORE.parent/'session.active.json'); self.diagnostic_log=DiagnosticLog(STORE.parent/'logs'); self.reconnect=ReconnectPolicy()
         self.settings_path=STORE.parent / 'application_settings.json'; self.prefs_error=None; self.quitting=False; self.hotkey_hwnd=None
         try: self.prefs=settings.load(self.settings_path)
         except Exception as e: self.prefs=settings.DEFAULTS.copy(); self.prefs_error=str(e)
@@ -217,7 +221,7 @@ class Window(QMainWindow):
                     for k,v in m.items(): assert k in TRIGGERS and isinstance(v,str); parse_macro(v)
                 self.profiles=p
         except Exception as e: self.load_error=str(e) or 'Invalid profile file'
-        self.foreground=Foreground(); self.engine=AdvancedEngine(self.logged.emit,self.foreground); self.current=None; self.trigger=None; self.present=False; self.dirty=False; self.loading=False
+        self.foreground=Foreground(); self.engine=DiagnosticEngine(self.engine_log,self.foreground); self.current=None; self.trigger=None; self.present=False; self.dirty=False; self.loading=False
         root=QWidget(); root.setObjectName('root'); self.setCentralWidget(root)
         outer=QVBoxLayout(root); outer.setContentsMargins(1,1,1,1); outer.setSpacing(0)
         self.titlebar=None if NATIVE else TitleBar(self)
@@ -229,10 +233,10 @@ class Window(QMainWindow):
         brand=label('FLOW<span style="color:#b6f36b">.</span>','brand'); brand.setTextFormat(Qt.TextFormat.RichText); nav.addWidget(brand)
         nav.addWidget(label('S T U D I O  /  X S','eyebrow')); nav.addSpacing(16); nav.addWidget(label('WORKSPACE','eyebrow'))
         self.navbuttons=[]
-        for i,(glyph,name) in enumerate([('◈','Button mapping'),('▤','Profiles'),('◎','Device'),('≋','Activity'),('⌘','Macro Studio'),('⇄','App profiles'),('✥','Gestures'),('⚙','Settings')]):
+        for i,(glyph,name) in enumerate([('◈','Button mapping'),('▤','Profiles'),('◎','Device'),('≋','Activity'),('⌘','Macro Studio'),('⇄','App profiles'),('✥','Gestures'),('⚙','Settings'),('◉','Radial menu'),('▥','Diagnostics')]):
             b=button(f'{glyph}   {name}',lambda _=False,j=i:self.navigate(j),'nav'); b.setCheckable(True); b.setAccessibleName(name); nav.addWidget(b); self.navbuttons.append(b)
         nav.addStretch(); nav.addWidget(label('ENGINE','eyebrow')); self.rail_status=label('●  Paused','muted'); nav.addWidget(self.rail_status)
-        nav.addSpacing(8); nav.addWidget(label('FLOW STUDIO  /  0.9.5','tiny'))
+        nav.addSpacing(8); nav.addWidget(label('FLOW STUDIO  /  0.9.7','tiny'))
         workspace=QWidget(); self.workspace=workspace; shell.addWidget(workspace,1); content=QVBoxLayout(workspace); self.content=content; content.setContentsMargins(20,14,20,12); content.setSpacing(10)
         header=QFrame(); header.setObjectName("header"); top=QHBoxLayout(header); top.setContentsMargins(14,9,14,9); top.setSpacing(9); content.addWidget(header)
         dev=QVBoxLayout(); dev.setSpacing(3); dev.addWidget(label('AMKETTE  /  XS FLOW','eyebrow')); self.device=label('Scanning receiver…','device'); dev.addWidget(self.device); top.addLayout(dev,1)
@@ -240,7 +244,7 @@ class Window(QMainWindow):
         self.status=label('ENGINE OFF','status'); top.addWidget(self.status)
         self.start_btn=button('▶  Start engine',self.start,'primary'); top.addWidget(self.start_btn); self.stop_btn=button('Stop',self.stop); top.addWidget(self.stop_btn)
         self.stack=QStackedWidget(); self.transition=PageTransition(self.stack); content.addWidget(self.stack,1)
-        self.build_mapping(); self.build_profiles(); self.build_device(); self.build_activity(); self.build_macro_studio(); self.build_app_profiles(); self.build_gestures(); self.build_settings()
+        self.build_mapping(); self.build_profiles(); self.build_device(); self.build_activity(); self.build_macro_studio(); self.build_app_profiles(); self.build_gestures(); self.build_settings(); self.build_radial(); self.build_diagnostics(); self.radial_overlay=Overlay(self)
         self.toast=Toast(workspace); content.addWidget(self.toast)
         safe=QFrame(); safe.setObjectName('safety'); sl=QVBoxLayout(safe); sl.setContentsMargins(12,8,12,8); sl.setSpacing(3)
         options=AdaptiveRow(720); self.safety_row=options; options.setSpacing(8)
@@ -250,7 +254,7 @@ class Window(QMainWindow):
         self.consent.toggled.connect(lambda checked: self.stop() if not checked else None)
         self.allow_launch=QCheckBox('Allow application / script launching this session'); self.allow_launch.setToolTip('Only enable for trusted macros, then restart the engine. Opens files, URLs or scripts with your Windows permissions. Not saved.'); sl.addWidget(self.allow_launch)
         self.allow_launch.toggled.connect(self.launch_permission_changed)
-        self.logged.connect(self.log.appendPlainText); self.logged.connect(self.show_log_toast)
+        self.logged.connect(self.log.appendPlainText); self.logged.connect(self.show_log_toast); self.logged.connect(self.diagnostic_log.event)
         self.combo.currentTextChanged.connect(self.switch_profile); self.selector.currentIndexChanged.connect(self.switch_trigger)
         self.editor.textChanged.connect(self.edited)
         if self.prefs['active_profile'] in self.profiles: self.combo.setCurrentText(self.prefs['active_profile'])
@@ -266,6 +270,9 @@ class Window(QMainWindow):
         self.chrome=Chrome(self,root); self.adapt_workspace(); self.chrome.update()
         if self.prefs_error: self.logged.emit('Application settings not loaded: '+self.prefs_error)
         self.restore_preferences()
+        self.watchdog=Watchdog(self.engine)
+        self.metrics_timer=QTimer(self); self.metrics_timer.timeout.connect(self.refresh_metrics); self.metrics_timer.start(1000)
+        if self.crash_marker.previous_unclean or self.crash_marker.error: self.logged.emit('Recovery: previous session unclean or marker unavailable. Automatic startup disabled.')
         self.set_engine_status()
     def build_settings(self):
         l=self.page(); self.settings_page=Settings(self); l.addWidget(self.settings_page,1)
@@ -275,6 +282,8 @@ class Window(QMainWindow):
     def finish_launch(self,autostart=False):
         self.configure_hotkey()
         if self.prefs['auto_engine']:
+            if self.crash_marker.previous_unclean or self.crash_marker.error:
+                self.logged.emit('Recovery: automatic engine startup blocked; start manually.'); self.open_window(); return
             unavailable=(self.load_error or self.prefs_error or not STORE.exists() or not self.present or self.prefs['active_profile'] not in self.profiles or (self.prefs['smart_profiles'] and not self.apps.auto.isChecked()) or (self.prefs['gestures'] and not self.gestures.enabled.isChecked()))
             if unavailable:
                 self.logged.emit('Automatic start skipped: receiver, saved profile or saved configuration unavailable. Start manually when ready.')
@@ -321,7 +330,7 @@ class Window(QMainWindow):
         if not path: return
         try:
             target=Path(path)
-            if target.resolve() in {(STORE.parent/name).resolve() for name in ('profiles.json','macro_library.json','app_profiles.json','gestures.json','hardware_settings.json','application_settings.json')}: raise ValueError('Choose a location outside the live configuration files.')
+            if target.resolve() in {(STORE.parent/name).resolve() for name in ('profiles.json','macro_library.json','app_profiles.json','gestures.json','hardware_settings.json','application_settings.json','radial_profiles.json')}: raise ValueError('Choose a location outside the live configuration files.')
             settings.validate_profiles(self.profiles,TRIGGERS,parse_macro); settings.atomic_json(target,self.profiles)
             self.toast.notify('Profiles exported','success')
         except Exception as e: QMessageBox.warning(self,'Export failed',str(e))
@@ -360,6 +369,7 @@ class Window(QMainWindow):
             (getattr(getattr(self, 'studio', None), 'body', None), width),
             (getattr(self, 'safety_row', None), width),
             (getattr(getattr(self, 'hardware', None), 'live_row', None), width-36),
+            (getattr(getattr(self, 'radial', None), 'body', None), width),
         ):
             adapt = getattr(row, 'adapt', None)
             if callable(adapt) and available_width > 0:
@@ -421,6 +431,32 @@ class Window(QMainWindow):
         l=self.page(); self.apps=AppProfiles(self,STORE.parent / 'app_profiles.json'); l.addWidget(self.apps,1)
     def build_gestures(self):
         l=self.page(); self.gestures=Gestures(self,STORE.parent / 'gestures.json'); l.addWidget(self.gestures,1)
+    def engine_log(self,message):
+        # Worker callbacks are delivered to the UI via a Qt signal.
+        self.logged.emit(message)
+    def build_diagnostics(self):
+        l=self.page(); self.diagnostics=Diagnostics(self); l.addWidget(self.diagnostics,1)
+    def refresh_metrics(self):
+        self.engine.metrics.resources(ram=working_set())
+        if self.stack.currentIndex()==9 and self.isVisible(): self.diagnostics.update_metrics(self.engine.metrics.snapshot())
+    def restore_backup(self):
+        path,value=latest_valid_backup(STORE,TRIGGERS,parse_macro)
+        if path is None:
+            QMessageBox.information(self,'Recovery','No valid profile backup found. You can import a trusted profile file instead.'); return
+        if QMessageBox.question(self,'Restore profile backup','Replace all current profiles with the latest valid backup? Unsaved mappings will be discarded; the previous file will be backed up. Other configuration files are unchanged.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes: return
+        self.stop()
+        if self.engine.running: QMessageBox.warning(self,'Recovery','Wait for engine cleanup before restoring.'); return
+        try:
+            settings.backup_profiles(STORE); settings.atomic_json(STORE,value)
+            self.profiles=value; self.load_error=None; self.dirty=False; self.current=self.current if self.current in value else next(iter(value))
+            self.combo.blockSignals(True)
+            try: self.combo.clear(); self.combo.addItems(value); self.combo.setCurrentText(self.current)
+            finally: self.combo.blockSignals(False)
+            self.display_macro(); self.sync_profiles(); self.apps.refresh_choices(); self.gestures.refresh_choices(); self.radial.refresh_choices(); self.settings_page.refresh_profiles(); self.studio.enter(); self.save_btn.setText('Save changes')
+            self.logged.emit('Recovery: profile backup restored.'); self.toast.notify('Profile backup restored','success')
+        except Exception as e: QMessageBox.warning(self,'Recovery failed',str(e))
+    def build_radial(self):
+        l=self.page(); self.radial=RadialPage(self,STORE.parent / 'radial_profiles.json'); l.addWidget(self.radial,1)
     def update_profile_mode(self):
         self.profile_label.setText('EDIT PROFILE' if self.apps.auto.isChecked() else 'ACTIVE PROFILE')
     def refresh_focus(self):
@@ -448,6 +484,8 @@ class Window(QMainWindow):
         if index==5: self.apps.refresh_choices(); self.refresh_focus()
         if index==6: self.gestures.refresh_choices()
         if index==7: self.settings_page.refresh_profiles()
+        if index==8: self.radial.refresh_choices()
+        if index==9: self.refresh_metrics()
     def stash(self):
         if self.current and self.trigger: self.profiles[self.current][self.trigger]=self.editor.toPlainText()
     def edited(self):
@@ -489,6 +527,10 @@ class Window(QMainWindow):
     def save(self):
         if self.engine.running: self.stop()
         self.stash()
+        if self.load_error:
+            if QMessageBox.question(self,'Unreadable profile file','The original profile file could not be loaded. Save these mappings instead? A copy of the original will be kept. To restore a valid backup instead, choose No and open Diagnostics.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes: return False
+            try: settings.backup_profiles(STORE)
+            except Exception as e: QMessageBox.warning(self,'Backup failed',str(e)); return False
         try:
             for mapping in self.profiles.values():
                 for v in mapping.values(): parse_macro(v)
@@ -530,26 +572,46 @@ class Window(QMainWindow):
             try:
                 if self.apps.auto.isChecked(): self.apps.configure()
                 self.gestures.configure()
+                self.radial.configure()
                 self.engine.verify_startup=self.verify_startup.isChecked()
                 self.engine.allow_launch=self.allow_launch.isChecked()
                 self.logged.emit('Starting '+('automatic profile' if self.apps.auto.isChecked() else 'device-specific')+' engine.')
-                self.engine.start()
+                self.engine.start(); self.reconnect.arm()
             except Exception as e: self.stop(); QMessageBox.warning(self,'Driver error',str(e))
         self.set_engine_status()
     def stop(self):
+        self.reconnect.disarm()
         if getattr(getattr(self,'studio',None),'recording',False): self.studio.finish_recording()
         was_active=self.engine.enabled; self.engine.stop(); self.set_engine_status()
+        if hasattr(self,'radial_overlay'): self.radial_overlay.hide()
         if was_active: self.logged.emit('Engine stopped.')
     def refresh(self):
+        observed=None
         try:
-            devices=scan(); self.present=bool(devices); self.device.setText(f'●  Connected  ·  {len(devices)} HID collections' if devices else '○  Receiver disconnected'); self.device.setStyleSheet('color:#b6f36b;' if devices else 'color:#f0ad7b;')
+            devices=scan(); observed=(True if all(sum(d.get('usage_page')==1 and d.get('usage')==u for d in devices)==1 for u in (2,6)) else None if devices else False); self.present=bool(devices); self.device.setText(f'●  Connected  ·  {len(devices)} HID collections' if devices else '○  Receiver disconnected'); self.device.setStyleSheet('color:#b6f36b;' if devices else 'color:#f0ad7b;')
             self.hardware.observe(devices)
         except Exception as e:
             self.present=False; self.device.setText('○  Detection error'); self.hardware.observe([],str(e))
-        if not self.present and self.engine.running: self.stop()
+        m=self.engine.metrics.snapshot()
+        permitted=bool(self.prefs.get('auto_reconnect') and self.consent.isChecked() and not self.verify_startup.isChecked() and not self.studio.recording and not self.quitting and not self.dirty and not self.apps.dirty())
+        if observed is False and self.engine.running and not self.engine.cancel.is_set():
+            self.engine.request_stop('receiver_missing'); self.logged.emit('Receiver disconnected; stop requested.')
+        elif observed is None and self.engine.running and not self.engine.cancel.is_set():
+            self.engine.request_stop('capture_error')
+        m=self.engine.metrics.snapshot()
+        if self.reconnect.observe(observed,self.engine.running,m['was_ready'],m['stop_reason'],permitted):
+            # Reuse the already validated running configuration, never save UI drafts or launch scripts.
+            try:
+                self.engine.allow_launch=False; self.allow_launch.setChecked(False)
+                self.engine.metrics.inc('reconnect_attempts'); self.engine.restart_after_disconnect(); self.reconnect.arm(); self.logged.emit('Receiver reconnected; fresh identity and filter checks requested.')
+            except Exception:
+                self.reconnect.disarm(); self.logged.emit('Receiver reconnection failed; start manually.')
         self.set_engine_status()
     def shutdown_session(self,*_):
-        self.engine.stop(); self.hardware.shutdown(); self.release_hotkey()
+        self.reconnect.disarm(); self.engine.stop(); self.radial_overlay.hide(); ok=self.hardware.shutdown(); self.release_hotkey()
+        if hasattr(self,'watchdog'): self.watchdog.close()
+        if not self.engine.running and ok: self.crash_marker.clean()
+        self.diagnostic_log.close()
     def closeEvent(self,event):
         if not self.quitting and self.prefs['close_to_tray'] and QSystemTrayIcon.isSystemTrayAvailable() and not self.studio.recording:
             self.hide(); event.ignore(); return
@@ -569,7 +631,7 @@ class Window(QMainWindow):
             QMessageBox.warning(self,'Engine stopping','The driver is still shutting down. Please retry closing.'); event.ignore(); return
         if not self.hardware.shutdown():
             QMessageBox.information(self,'Status query in progress','Periodic telemetry is off. A HID worker is still finishing. Retry closing once it has completed.'); event.ignore(); return
-        self.release_hotkey(); self.tray.hide(); event.accept()
+        self.release_hotkey(); self.tray.hide(); self.watchdog.close(); self.crash_marker.clean(); self.diagnostic_log.close(); event.accept()
 
 STYLE='''
 QWidget { color:#e6e9ed; font-family:"Segoe UI",sans-serif; font-size:13px; }
@@ -706,7 +768,7 @@ if __name__=='__main__':
     w=Window(); autostart='--autostart' in sys.argv
     if not (autostart and w.prefs['start_in_tray'] and QSystemTrayIcon.isSystemTrayAvailable() and not (w.prefs['auto_engine'] and w.prefs['manual_verification'])): w.show()
     app.aboutToQuit.connect(w.shutdown_session)
-    app.commitDataRequest.connect(w.shutdown_session)
+    app.commitDataRequest.connect(lambda *_: w.stop())
     QTimer.singleShot(0,lambda: w.finish_launch(autostart))
     try: result=app.exec()
     finally: lock.unlock()

@@ -75,13 +75,16 @@ class AdvancedEngine(GestureEngine):
             self.jobs.put_nowait(HoldJob(key,steps,ctx[1],released,time.monotonic()+30)); return True
         except queue.Full: return False
     def worker(self):
+        diag=getattr(self,"metrics",None)
         try:
             from pynput import keyboard
             controller=keyboard.Controller(); state=ctypes.windll.user32.GetAsyncKeyState
             mods=(0x10,0x11,0x12,0x5B,0x5C)
             while not self.cancel.is_set():
+                if diag: diag.beat("playback")
                 try: token,job=self.jobs.get(timeout=.1)
                 except queue.Empty: continue
+                outcome="cancelled"; started=time.perf_counter()
                 try:
                     hold=isinstance(job,HoldJob)
                     if hold:
@@ -92,22 +95,29 @@ class AdvancedEngine(GestureEngine):
                     else:
                         name,steps=job[:2]; target=job[2] if len(job)==3 else None; profile=None; cancel=CombinedCancel(self.cancel,token)
                     def valid():
+                        if diag: diag.beat("playback")
                         return (not hold or time.monotonic()<job.deadline) and (target is None or self.foreground.identity()==target)
                     deadline=time.monotonic()+2
                     while not cancel.is_set() and valid() and any(state(v)&0x8000 for v in mods) and time.monotonic()<deadline:
                         cancel.wait(.025)
                     if cancel.is_set() or not valid(): continue
                     if any(state(v)&0x8000 for v in mods):
-                        self.log('Macro skipped: keyboard modifier held.'); continue
+                        outcome='skipped'; self.log('Macro skipped: keyboard modifier held.'); continue
                     while not cancel.is_set() and valid():
                         ok=play(steps,valid,controller,MouseController,cancel,self.allow_launch,log=self.log)
+                        if diag: diag.inc("playback_success" if ok else "playback_cancelled")
                         if not hold:
+                            outcome="completed" if ok else "cancelled"
                             if ok: self.log('Macro: '+name+(f' [{profile}]' if profile else ''))
                             elif not self.cancel.is_set(): self.log('Macro cancelled: '+name)
                             break
                         if not ok or cancel.wait(.1): break
-                    if hold: self.log('Hold-to-repeat ended: '+name)
-                except Exception as exc: self.log('Macro error: '+str(exc))
-                finally: self.jobs.task_done()
+                    if hold: self.log('Hold-to-repeat ended: '+name); outcome='hold_ended'
+                except Exception as exc:
+                    outcome='failed'; self.log('Macro error: '+str(exc))
+                finally:
+                    if diag: diag.inc('job_'+outcome); diag.sample('macro_ms',time.perf_counter()-started)
+                    self.jobs.task_done()
         except Exception as exc:
+            if diag: diag.stop('worker_error')
             self.log('Macro worker stopped: '+str(exc)); self.cancel.set(); self.enabled=False
