@@ -1,3 +1,0 @@
-hidapi 
-pywin32
-PySide6
