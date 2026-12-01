@@ -1,0 +1,5 @@
+.venv
+protocol_dump.json
+vendor_descriptor.bin
+detected_devices.json
+__pycache__
