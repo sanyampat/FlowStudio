@@ -4,3 +4,8 @@ vendor_descriptor.bin
 detected_devices.json
 __pycache__
 .venv_backup
+research/capture_battery_20261201_160746_003158.json
+research/capture_battery_20261201_161036_076466.json
+research/capture_order_20261201_155414_880344.json
+research/capture_dpi_20261201_155519_897283.json
+research/dpi_live_20261201_161542_560439.jsonl

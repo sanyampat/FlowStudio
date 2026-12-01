@@ -36,6 +36,7 @@ class Engine:
         self.log=log; self.mapping={}; self.enabled=False; self.ready=False
         self.cancel=threading.Event(); self.thread=None; self.player=None
         self.jobs=queue.Queue(32)
+        self.verify_startup=True
 
     @property
     def running(self):
@@ -102,9 +103,19 @@ class Engine:
                 raise RuntimeError('No supported mapped controls found.')
             calibration=Calibration(filters)
             deadline=time.monotonic()+30
-            self.log('PASSTHROUGH TEST (30s): press and release a mapped control on each listed interface. First events remain normal.')
-            if keyslot in filters: self.log('Test keyboard interface: press and release the mouse extra button (F11 or Win+D mode).')
-            if mouseslot in filters: self.log('Test mouse interface: press/release a mapped mouse button or turn a mapped wheel.')
+            if self.verify_startup:
+                self.log('PASSTHROUGH TEST (30s): press and release a mapped control on each listed interface. First events remain normal.')
+                if keyslot in filters: self.log('Test keyboard interface: press and release the mouse extra button (F11 or Win+D mode).')
+                if mouseslot in filters: self.log('Test mouse interface: press/release a mapped mouse button or turn a mapped wheel.')
+            else:
+                # SET success and target identity checks are mandatory in either mode.
+                # Missing readback is not proof of activation. User opted into fast start.
+                verify_receiver()
+                if any(driver.identity(s)!=i for s,i in identities.items()):
+                    raise RuntimeError('Receiver identity changed before activation.')
+                if self.cancel.is_set(): return
+                self.ready=True
+                self.log('Fast start: filters requested successfully; manual passthrough skipped. Device-specific macros active.')
             next_check=0
             state=ctypes.windll.user32.GetAsyncKeyState
             while not self.cancel.is_set():
