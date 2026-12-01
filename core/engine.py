@@ -1,5 +1,8 @@
 import queue, threading, time
-from pynput import keyboard, mouse
+from pynput import keyboard
+import ctypes
+from .interception import Driver, verify_receiver
+from .input_policy import Router
 
 TRIGGERS = ['Side X1','Side X2','Middle click','Wheel up','Wheel down','Thumb left','Thumb right','F11 mode','Win+D mode']
 ALIASES = {'win':'cmd','ctrl':'ctrl','shift':'shift','alt':'alt','esc':'esc','enter':'enter','space':'space','tab':'tab','volume_up':'media_volume_up','volume_down':'media_volume_down','mute':'media_volume_mute','play_pause':'media_play_pause'}
@@ -29,79 +32,128 @@ def parse_macro(text):
 
 class Engine:
     def __init__(self, log):
-        self.log=log; self.jobs=queue.Queue(32); self.mapping={}; self.enabled=False
-        self.cancel=threading.Event(); self.held=set(); self.blocked=set(); self.mouse_blocked=set()
-        self.k=None; self.m=None
-        threading.Thread(target=self.worker,daemon=True).start()
-    def configure(self,mapping): self.mapping={k:parse_macro(v) for k,v in mapping.items() if v.strip()}
+        self.log=log; self.mapping={}; self.enabled=False
+        self.cancel=threading.Event(); self.thread=None; self.player=None
+        self.jobs=queue.Queue(32)
+
+    @property
+    def running(self):
+        return bool(self.thread and self.thread.is_alive()) or bool(self.player and self.player.is_alive())
+
+    def configure(self,mapping):
+        if self.running: raise RuntimeError('Stop the engine before changing mappings.')
+        self.mapping={k:parse_macro(v) for k,v in mapping.items() if v.strip()}
+
+    def start(self):
+        if self.running: raise RuntimeError('Previous engine is still stopping. Wait or close the application.')
+        if not self.mapping: raise RuntimeError('Assign at least one macro before starting.')
+        verify_receiver()
+        driver=Driver()
+        try:
+            keyslot,mouseslot,identities=driver.targets()
+            if any(driver._get_filter(driver.ctx,s) for s in identities):
+                raise RuntimeError('An existing interception filter is active. Close other remappers first.')
+        except Exception:
+            driver.close(); raise
+        self.cancel=threading.Event(); self.jobs=queue.Queue(32); self.enabled=True
+        self.player=threading.Thread(target=self.worker,daemon=True,name='FLOW macros')
+        self.thread=threading.Thread(target=self.capture,args=(driver,keyslot,mouseslot,identities),daemon=True,name='FLOW receiver')
+        self.player.start(); self.thread.start()
+
     def enqueue(self,name):
-        if not self.enabled or name not in self.mapping: return False
+        if not self.enabled or self.cancel.is_set() or name not in self.mapping: return False
         try: self.jobs.put_nowait((name,self.mapping[name])); return True
         except queue.Full: return False
-    def start(self):
-        if self.enabled: return
-        self.held.clear(); self.blocked.clear(); self.mouse_blocked.clear(); self.cancel.clear()
-        self.k=keyboard.Listener(win32_event_filter=self.key_filter)
-        self.m=mouse.Listener(win32_event_filter=self.mouse_filter)
-        self.k.start(); self.m.start(); self.enabled=True
+
     def stop(self):
         self.enabled=False; self.cancel.set()
-        for listener in (self.k,self.m):
-            if listener: listener.stop()
-        while True:
-            try: self.jobs.get_nowait()
-            except queue.Empty: break
-    def key_filter(self,msg,d):
-        if d.flags & 0x10: return True
-        vk=d.vkCode; down=msg in (0x100,0x104); up=msg in (0x101,0x105)
-        if up:
-            self.held.discard(vk)
-            if vk in self.blocked:
-                self.blocked.discard(vk); self.k.suppress_event()
-            return True
-        if not down: return True
-        if vk in self.blocked: self.k.suppress_event()
-        repeat=vk in self.held; self.held.add(vk)
-        # Escape hatch: Ctrl+Alt+F12, never remapped.
-        if vk==0x7B and any(x in self.held for x in (0x11,0xA2,0xA3)) and any(x in self.held for x in (0x12,0xA4,0xA5)):
-            self.enabled=False; self.cancel.set(); self.log('Emergency pause; click Stop before restarting.'); return True
-        name='F11 mode' if vk==0x7A else 'Win+D mode' if vk==0x44 and self.held.intersection({0x5B,0x5C}) else None
-        if name and not repeat and self.enqueue(name):
-            self.blocked.add(vk); self.k.suppress_event()
-        return True
-    def mouse_filter(self,msg,d):
-        if d.flags & 1: return True
-        high=(d.mouseData>>16)&0xffff; signed=high if high<32768 else high-65536
-        name=None; release=False
-        if msg in (0x20B,0x20C): name={1:'Side X1',2:'Side X2'}.get(high); release=msg==0x20C
-        elif msg in (0x207,0x208): name='Middle click'; release=msg==0x208
-        elif msg==0x20A: name='Wheel up' if signed>0 else 'Wheel down'
-        elif msg==0x20E: name='Thumb right' if signed>0 else 'Thumb left'
-        if release:
-            if name in self.mouse_blocked: self.mouse_blocked.discard(name); self.m.suppress_event()
-        elif name and self.enqueue(name):
-            if msg in (0x20B,0x207): self.mouse_blocked.add(name)
-            self.m.suppress_event()
-        return True
-    def worker(self):
-        controller=keyboard.Controller()
-        while True:
-            name,steps=self.jobs.get()
+        for thread in (self.thread,self.player):
+            if thread and thread is not threading.current_thread() and thread.is_alive(): thread.join(timeout=1)
+
+    def capture(self,driver,keyslot,mouseslot,identities):
+        router=Router(self.mapping,self.enqueue)
+        filters=[]
+        try:
+            # Filter only matched slots; no global keyboard or mouse hooks.
+            if {'F11 mode','Win+D mode'} & self.mapping.keys():
+                filters.append(keyslot); driver.filter(keyslot,0xFFFF)
+            mask=0
+            for names,bits in [(('Middle click',),0x30),(('Side X1',),0xC0),(('Side X2',),0x300),(('Wheel up','Wheel down'),0x400),(('Thumb left','Thumb right'),0x800)]:
+                if set(names)&self.mapping.keys(): mask|=bits
+            if mask:
+                filters.append(mouseslot); driver.filter(mouseslot,mask)
+            self.log(f'Device-specific filters ready: keyboard {keyslot}, mouse {mouseslot}.')
+            next_check=0
+            state=ctypes.windll.user32.GetAsyncKeyState
+            while not self.cancel.is_set():
+                if all(state(v)&0x8000 for v in (0x11,0x12,0x7B)):
+                    self.log('Emergency stop: Ctrl+Alt+F12.'); break
+                now=time.monotonic()
+                if now>=next_check:
+                    verify_receiver()
+                    if any(driver.identity(s)!=i for s,i in identities.items()): raise RuntimeError('Receiver identity changed; reconnect and restart.')
+                    next_check=now+1
+                slot=driver.wait(25)
+                if slot:
+                    event=driver.receive(slot)
+                    if event is None: raise RuntimeError('Driver receive failed or device disconnected.')
+                    # Fail open on an unexpected slot or identity change.
+                    if slot not in filters or driver.identity(slot)!=identities.get(slot):
+                        driver.send(slot,event); raise RuntimeError('Unexpected source; input forwarded and engine stopped.')
+                    if self.cancel.is_set(): driver.send(slot,event); break
+                    if slot==keyslot:
+                        for out in router.key(event,time.monotonic()): driver.send(slot,out)
+                    elif slot==mouseslot:
+                        out=router.mouse(event)
+                        if out is not None: driver.send(slot,out)
+                if keyslot in filters:
+                    for out in router.expire(time.monotonic()): driver.send(keyslot,out)
+        except Exception as exc:
+            self.log('Interception stopped: '+str(exc))
+        finally:
+            self.enabled=False; self.cancel.set()
+            # Always attempt to remove every filter, even after an error.
+            for slot in filters:
+                try: driver.filter(slot,0)
+                except Exception as exc: self.log('Filter cleanup warning: '+str(exc))
+            # Drain any remaining queued events unchanged (bounded).
             try:
-                # Wait for physical modifiers to be released (especially Win+D).
-                deadline=time.monotonic()+2
-                while self.held.intersection({0x5B,0x5C,0x11,0x12,0x10,0xA0,0xA1,0xA2,0xA3,0xA4,0xA5}) and time.monotonic()<deadline and not self.cancel.wait(.02): pass
-                if self.cancel.is_set() or not self.enabled: continue
-                if self.held.intersection({0x5B,0x5C,0x11,0x12,0x10,0xA0,0xA1,0xA2,0xA3,0xA4,0xA5}): continue
-                for kind,value in steps:
-                    if self.cancel.is_set() or not self.enabled: break
-                    if kind=='wait': self.cancel.wait(value/1000)
-                    elif kind=='text': controller.type(value)
-                    else:
-                        pressed=[]
-                        try:
-                            for key in value: controller.press(key); pressed.append(key)
-                        finally:
-                            for key in reversed(pressed): controller.release(key)
-                self.log('Macro: '+name)
-            except Exception as exc: self.log('Macro error: '+str(exc))
+                for _ in range(128):
+                    slot=driver.wait(0)
+                    if not slot: break
+                    event=driver.receive(slot)
+                    if event is None: break
+                    driver.send(slot,event)
+            except Exception as exc: self.log('Drain warning: '+str(exc))
+            finally: driver.close()
+            self.log('Device-specific engine stopped.')
+
+    def worker(self):
+        try:
+            controller=keyboard.Controller()
+            state=ctypes.windll.user32.GetAsyncKeyState
+            while not self.cancel.is_set():
+                try: name,steps=self.jobs.get(timeout=.1)
+                except queue.Empty: continue
+                try:
+                    # Don't inject a shortcut while the real keyboard has a modifier held.
+                    deadline=time.monotonic()+2
+                    mods=(0x10,0x11,0x12,0x5B,0x5C)
+                    while any(state(v)&0x8000 for v in mods) and time.monotonic()<deadline and not self.cancel.wait(.02): pass
+                    if self.cancel.is_set(): break
+                    if any(state(v)&0x8000 for v in mods):
+                        self.log('Macro skipped: keyboard modifier held.'); continue
+                    for kind,value in steps:
+                        if self.cancel.is_set(): break
+                        if kind=='wait': self.cancel.wait(value/1000)
+                        elif kind=='text': controller.type(value)
+                        else:
+                            pressed=[]
+                            try:
+                                for key in value: controller.press(key); pressed.append(key)
+                            finally:
+                                for key in reversed(pressed): controller.release(key)
+                    if not self.cancel.is_set(): self.log('Macro: '+name)
+                except Exception as exc: self.log('Macro error: '+str(exc))
+        except Exception as exc:
+            self.log('Macro worker stopped: '+str(exc)); self.cancel.set(); self.enabled=False

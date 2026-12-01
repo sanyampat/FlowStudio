@@ -18,7 +18,7 @@ from core.device import scan
 STORE = Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'FlowStudio' / 'profiles.json'
 DEFAULT = {'Default': {}, 'Productivity': {'Side X1': 'key ctrl+c', 'Side X2': 'key ctrl+v', 'F11 mode': 'key win+shift+s', 'Win+D mode': 'key win+v'}}
 NAMES = {'Side X1':'Side button 1','Side X2':'Side button 2','Middle click':'Middle click','Wheel up':'Scroll up','Wheel down':'Scroll down','Thumb left':'Thumb wheel left','Thumb right':'Thumb wheel right','F11 mode':'Extra button · F11','Win+D mode':'Extra button · Win+D'}
-HINTS = {'Side X1':'First Windows XButton event. Front-side location is provisional; verify by testing.', 'Side X2':'Second Windows XButton event. Rear-side location is provisional; verify by testing.', 'Middle click':'Press the vertical scroll wheel.', 'Wheel up':'Rotate the vertical wheel upward.', 'Wheel down':'Rotate the vertical wheel downward.', 'Thumb left':'Horizontal wheel event in the left direction.', 'Thumb right':'Horizontal wheel event in the right direction.', 'F11 mode':'Extra button in full-screen mode. Global F11 is affected.', 'Win+D mode':'Extra button in desktop mode. Global Win+D is affected.'}
+HINTS = {'Side X1':'First Windows XButton event. Front-side location is provisional; verify by testing.', 'Side X2':'Second Windows XButton event. Rear-side location is provisional; verify by testing.', 'Middle click':'Press the vertical scroll wheel.', 'Wheel up':'Rotate the vertical wheel upward.', 'Wheel down':'Rotate the vertical wheel downward.', 'Thumb left':'Horizontal wheel event in the left direction.', 'Thumb right':'Horizontal wheel event in the right direction.', 'F11 mode':'Extra button in full-screen mode. Only receiver F11 is targeted.', 'Win+D mode':'Extra button in desktop mode. Only receiver Win+D is targeted.'}
 ACCENT = '#b6f36b'
 
 def label(text='', style=None):
@@ -206,7 +206,7 @@ class Window(QMainWindow):
         for i,(glyph,name) in enumerate([('◈','Button mapping'),('▤','Profiles'),('◎','Device'),('≋','Activity')]):
             b=button(f'{glyph}   {name}',lambda _=False,j=i:self.navigate(j),'nav'); b.setCheckable(True); nav.addWidget(b); self.navbuttons.append(b)
         nav.addStretch(); nav.addWidget(label('ENGINE','eyebrow')); self.rail_status=label('●  Paused','muted'); nav.addWidget(self.rail_status)
-        nav.addSpacing(8); nav.addWidget(label('FLOW Studio  /  0.4 UI','tiny'))
+        nav.addSpacing(8); nav.addWidget(label('FLOW Studio  /  0.5','tiny'))
         workspace=QWidget(); shell.addWidget(workspace,1); content=QVBoxLayout(workspace); content.setContentsMargins(22,18,22,14); content.setSpacing(12)
         top=QHBoxLayout(); top.setSpacing(12); content.addLayout(top)
         dev=QVBoxLayout(); dev.setSpacing(3); dev.addWidget(label('AMKETTE  /  XS FLOW','eyebrow')); self.device=label('Scanning receiver…','device'); dev.addWidget(self.device); top.addLayout(dev,1)
@@ -215,8 +215,8 @@ class Window(QMainWindow):
         self.stack=QStackedWidget(); content.addWidget(self.stack,1)
         self.build_mapping(); self.build_profiles(); self.build_device(); self.build_activity()
         safe=QFrame(); safe.setObjectName('safety'); sl=QVBoxLayout(safe); sl.setContentsMargins(12,8,12,8); sl.setSpacing(3)
-        self.consent=QCheckBox('Enable global input remapping'); sl.addWidget(self.consent)
-        disclaimer=label('Affects other keyboards and mice  ·  Emergency pause: Ctrl + Alt + F12','tiny'); disclaimer.setWordWrap(True); sl.addWidget(disclaimer); content.addWidget(safe)
+        self.consent=QCheckBox('Enable device-specific driver interception'); sl.addWidget(self.consent)
+        disclaimer=label('Amkette receiver only · Stop or Ctrl + Alt + F12 · Driver required','tiny'); disclaimer.setWordWrap(True); sl.addWidget(disclaimer); content.addWidget(safe)
         self.consent.toggled.connect(lambda checked: self.stop() if not checked else None)
         self.logged.connect(self.log.appendPlainText)
         self.combo.currentTextChanged.connect(self.switch_profile); self.selector.currentIndexChanged.connect(self.switch_trigger)
@@ -316,6 +316,7 @@ class Window(QMainWindow):
         if not name or name in self.profiles: QMessageBox.information(self,'Profile name','Enter a unique, nonempty name.'); return
         self.profiles[name]={}; self.combo.addItem(name); self.combo.setCurrentText(name); self.dirty=True; self.save_btn.setText('Save changes •'); self.navigate(0)
     def save(self):
+        if self.engine.running: self.stop()
         self.stash()
         try:
             for mapping in self.profiles.values():
@@ -324,13 +325,13 @@ class Window(QMainWindow):
             self.engine.configure(self.profiles[self.current]); self.dirty=False; self.save_btn.setText('Save changes'); self.logged.emit('Profile saved: '+self.current); return True
         except Exception as e: QMessageBox.warning(self,'Invalid macro or save error',str(e)); return False
     def set_engine_status(self):
-        active=self.engine.enabled; self.status.setText('ENGINE ON' if active else 'ENGINE OFF'); self.rail_status.setText('●  Global input' if active else '●  Paused'); self.rail_status.setStyleSheet('color:#b6f36b;' if active else 'color:#98a3ae;'); self.start_btn.setEnabled(not active); self.stop_btn.setEnabled(active or bool(self.engine.k or self.engine.m))
+        active=self.engine.enabled; self.status.setText('ENGINE ON' if active else 'ENGINE OFF'); self.rail_status.setText('●  Amkette only' if active else '●  Paused'); self.rail_status.setStyleSheet('color:#b6f36b;' if active else 'color:#98a3ae;'); self.start_btn.setEnabled(not active and not self.engine.running); self.stop_btn.setEnabled(active or self.engine.running)
     def start(self):
-        if not self.present or not self.consent.isChecked(): QMessageBox.warning(self,'Start blocked','Connect receiver and explicitly enable global remapping.'); return
+        if not self.present or not self.consent.isChecked(): QMessageBox.warning(self,'Start blocked','Connect receiver and explicitly enable device-specific interception.'); return
         self.stop()
         if self.save():
-            try: self.engine.start(); self.logged.emit('Engine started (global input).')
-            except Exception as e: self.stop(); QMessageBox.warning(self,'Hook error',str(e))
+            try: self.engine.start(); self.logged.emit('Starting device-specific engine.')
+            except Exception as e: self.stop(); QMessageBox.warning(self,'Driver error',str(e))
         self.set_engine_status()
     def stop(self):
         was_active=self.engine.enabled; self.engine.stop(); self.set_engine_status()
@@ -345,13 +346,16 @@ class Window(QMainWindow):
                 for j,value in enumerate((usage.get((page,code),'Other'),f'{page:04X} : {code:04X}',str(d.get('interface_number','—')))): self.table.setItem(i,j,QTableWidgetItem(value))
         except Exception as e:
             self.present=False; self.device.setText('○  Detection error'); self.device_summary.setText(str(e)); self.table.setRowCount(0)
-        if not self.present: self.stop()
+        if not self.present and self.engine.running: self.stop()
         self.set_engine_status()
     def closeEvent(self,event):
         if self.dirty:
             reply=QMessageBox.question(self,'Unsaved changes','Save your changes before closing?',QMessageBox.StandardButton.Save|QMessageBox.StandardButton.Discard|QMessageBox.StandardButton.Cancel,QMessageBox.StandardButton.Save)
             if reply==QMessageBox.StandardButton.Cancel or (reply==QMessageBox.StandardButton.Save and not self.save()): event.ignore(); return
-        self.stop(); self.tray.hide(); event.accept()
+        self.stop()
+        if self.engine.running:
+            QMessageBox.warning(self,'Engine stopping','The driver is still shutting down. Please retry closing.'); event.ignore(); return
+        self.tray.hide(); event.accept()
 
 STYLE='''
 QWidget { color:#e6e9ed; font-family:"Segoe UI",sans-serif; font-size:13px; }
