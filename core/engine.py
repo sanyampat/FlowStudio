@@ -71,8 +71,19 @@ class Engine:
         for thread in (self.thread,self.player):
             if thread and thread is not threading.current_thread() and thread.is_alive(): thread.join(timeout=1)
 
+    def make_router(self):
+        return Router(self.mapping,self.enqueue)
+
+    def extra_mouse_mask(self): return 0
+
+    def route_mouse(self,router,event,now):
+        out=router.mouse(event)
+        return [] if out is None else [out]
+
+    def tick_mouse(self,router,now): return []
+
     def capture(self,driver,session,keyslot,mouseslot,identities):
-        router=Router(self.mapping,self.enqueue)
+        router=self.make_router()
         filters=[]
         try:
             # Filter only matched slots; no global keyboard or mouse hooks.
@@ -80,7 +91,7 @@ class Engine:
                 filters.append(keyslot)
                 verified=session.apply(keyslot,KEY_FILTER)
                 self.log(f'Keyboard slot {keyslot}: SET succeeded; readback {"verified" if verified else "unavailable"}.')
-            mask=0
+            mask=self.extra_mouse_mask()
             for names,bits in [(('Middle click',),0x30),(('Side X1',),0xC0),(('Side X2',),0x300),(('Wheel up','Wheel down'),0x400),(('Thumb left','Thumb right'),0x800)]:
                 if set(names)&self.mapping.keys(): mask|=bits
             if mask:
@@ -128,8 +139,9 @@ class Engine:
                     if slot==keyslot:
                         for out in router.key(event,time.monotonic()): driver.send(slot,out)
                     elif slot==mouseslot:
-                        out=router.mouse(event)
-                        if out is not None: driver.send(slot,out)
+                        for out in self.route_mouse(router,event,time.monotonic()): driver.send(slot,out)
+                if self.ready and mouseslot in filters:
+                    for out in self.tick_mouse(router,time.monotonic()): driver.send(mouseslot,out)
                 if self.ready and keyslot in filters:
                     for out in router.expire(time.monotonic()): driver.send(keyslot,out)
         except Exception as exc:

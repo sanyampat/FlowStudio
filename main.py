@@ -13,7 +13,8 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
 )
 from core.engine import TRIGGERS, parse_macro
-from core.smart_engine import SmartEngine
+from core.gesture_engine import GestureEngine
+from ui.gestures import Gestures
 from core.foreground import Foreground
 from core.app_profiles import exe_key
 from ui.app_profiles import AppProfiles
@@ -200,7 +201,7 @@ class Window(QMainWindow):
                     for k,v in m.items(): assert k in TRIGGERS and isinstance(v,str); parse_macro(v)
                 self.profiles=p
         except Exception as e: self.load_error=str(e) or 'Invalid profile file'
-        self.foreground=Foreground(); self.engine=SmartEngine(self.logged.emit,self.foreground); self.current=None; self.trigger=None; self.present=False; self.dirty=False; self.loading=False
+        self.foreground=Foreground(); self.engine=GestureEngine(self.logged.emit,self.foreground); self.current=None; self.trigger=None; self.present=False; self.dirty=False; self.loading=False
         root=QWidget(); root.setObjectName('root'); self.setCentralWidget(root)
         shell=QHBoxLayout(root); shell.setContentsMargins(0,0,0,0); shell.setSpacing(0)
         rail=QFrame(); rail.setObjectName('rail'); rail.setFixedWidth(184); shell.addWidget(rail)
@@ -208,10 +209,10 @@ class Window(QMainWindow):
         brand=label('FLOW<span style="color:#b6f36b">.</span>','brand'); brand.setTextFormat(Qt.TextFormat.RichText); nav.addWidget(brand)
         nav.addWidget(label('S T U D I O  /  X S','eyebrow')); nav.addSpacing(24); nav.addWidget(label('WORKSPACE','eyebrow'))
         self.navbuttons=[]
-        for i,(glyph,name) in enumerate([('◈','Button mapping'),('▤','Profiles'),('◎','Device'),('≋','Activity'),('⌘','Macro Studio'),('⇄','App profiles')]):
+        for i,(glyph,name) in enumerate([('◈','Button mapping'),('▤','Profiles'),('◎','Device'),('≋','Activity'),('⌘','Macro Studio'),('⇄','App profiles'),('✥','Gestures')]):
             b=button(f'{glyph}   {name}',lambda _=False,j=i:self.navigate(j),'nav'); b.setCheckable(True); nav.addWidget(b); self.navbuttons.append(b)
         nav.addStretch(); nav.addWidget(label('ENGINE','eyebrow')); self.rail_status=label('●  Paused','muted'); nav.addWidget(self.rail_status)
-        nav.addSpacing(8); nav.addWidget(label('FLOW Studio  /  0.7','tiny'))
+        nav.addSpacing(8); nav.addWidget(label('FLOW Studio  /  0.8','tiny'))
         workspace=QWidget(); shell.addWidget(workspace,1); content=QVBoxLayout(workspace); content.setContentsMargins(22,18,22,14); content.setSpacing(12)
         top=QHBoxLayout(); top.setSpacing(12); content.addLayout(top)
         dev=QVBoxLayout(); dev.setSpacing(3); dev.addWidget(label('AMKETTE  /  XS FLOW','eyebrow')); self.device=label('Scanning receiver…','device'); dev.addWidget(self.device); top.addLayout(dev,1)
@@ -219,7 +220,7 @@ class Window(QMainWindow):
         self.status=label('ENGINE OFF','status'); top.addWidget(self.status)
         self.start_btn=button('▶  Start engine',self.start,'primary'); top.addWidget(self.start_btn); self.stop_btn=button('Stop',self.stop); top.addWidget(self.stop_btn)
         self.stack=QStackedWidget(); content.addWidget(self.stack,1)
-        self.build_mapping(); self.build_profiles(); self.build_device(); self.build_activity(); self.build_macro_studio(); self.build_app_profiles()
+        self.build_mapping(); self.build_profiles(); self.build_device(); self.build_activity(); self.build_macro_studio(); self.build_app_profiles(); self.build_gestures()
         safe=QFrame(); safe.setObjectName('safety'); sl=QVBoxLayout(safe); sl.setContentsMargins(12,8,12,8); sl.setSpacing(3)
         self.consent=QCheckBox('Enable device-specific driver interception'); sl.addWidget(self.consent)
         disclaimer=label('Amkette receiver only · Stop or Ctrl + Alt + F12 · Driver required','tiny'); disclaimer.setWordWrap(True); sl.addWidget(disclaimer); content.addWidget(safe)
@@ -283,6 +284,8 @@ class Window(QMainWindow):
         l=self.page(); self.studio=MacroStudio(self,STORE.parent / 'macro_library.json'); l.addWidget(self.studio,1)
     def build_app_profiles(self):
         l=self.page(); self.apps=AppProfiles(self,STORE.parent / 'app_profiles.json'); l.addWidget(self.apps,1)
+    def build_gestures(self):
+        l=self.page(); self.gestures=Gestures(self,STORE.parent / 'gestures.json'); l.addWidget(self.gestures,1)
     def update_profile_mode(self):
         self.profile_label.setText('EDIT PROFILE' if self.apps.auto.isChecked() else 'ACTIVE PROFILE')
     def refresh_focus(self):
@@ -308,6 +311,7 @@ class Window(QMainWindow):
         if index==2: self.refresh()
         if index==4: self.studio.enter()
         if index==5: self.apps.refresh_choices(); self.refresh_focus()
+        if index==6: self.gestures.refresh_choices()
     def stash(self):
         if self.current and self.trigger: self.profiles[self.current][self.trigger]=self.editor.toPlainText()
     def edited(self):
@@ -369,6 +373,7 @@ class Window(QMainWindow):
         if self.save():
             try:
                 if self.apps.auto.isChecked(): self.apps.configure()
+                self.gestures.configure()
                 self.engine.start(); self.logged.emit('Starting '+('automatic profile' if self.apps.auto.isChecked() else 'device-specific')+' engine.')
             except Exception as e: self.stop(); QMessageBox.warning(self,'Driver error',str(e))
         self.set_engine_status()
