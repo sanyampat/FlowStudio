@@ -4,6 +4,7 @@ import os
 import ctypes
 from ctypes import wintypes
 import app_settings as settings
+from release_info import VERSION, APP_ID, installer_guard, set_app_id, first_frozen_launch
 from pathlib import Path
 from PySide6.QtCore import Qt, Signal, QTimer, QByteArray, QRectF, QPointF, QVariantAnimation, QEasingCurve, QLockFile
 from PySide6.QtGui import QPainter, QIcon, QPixmap, QColor, QPalette, QPainterPath, QPen, QFont
@@ -89,8 +90,8 @@ def heading(kicker, title, description=''):
         d=label(description,'muted'); d.setWordWrap(True); l.addWidget(d)
     return w
 
-# Direct highlights on the user's actual Amkette product image.
-# Coordinates refer to the 1240 x 1240 reference view, not to widget pixels.
+# Direct highlights on the original public-build control-map schematic.
+# Coordinates refer to the 1240 x 1240 logical reference view, not to widget pixels.
 # The X1/X2 ordering and extra-button physical location remain provisional.
 REGIONS = [
     ("Main scroll wheel", ("Middle click", "Wheel up", "Wheel down"),
@@ -104,7 +105,7 @@ REGIONS = [
     ("Thumb-rest button (location unverified)", ("F11 mode", "Win+D mode"),
      [(817,820),(851,795),(898,800),(918,808),(892,828),(852,837)]),
 ]
-# The original 2048-square transparent image was cropped to its alpha bounds.
+# The public schematic retains the legacy logical coordinate transform.
 SOURCE_SCALE = 2048 / 1240
 CROP_X, CROP_Y = 256, 660
 
@@ -265,7 +266,7 @@ class Window(QMainWindow):
         for i,(glyph,name) in enumerate([('◈','Button mapping'),('▤','Profiles'),('◎','Device'),('≋','Activity'),('⌘','Macro Studio'),('⇄','App profiles'),('✥','Gestures'),('⚙','Settings'),('◉','Radial menu'),('▥','Diagnostics')]):
             b=button(f'{glyph}   {name}',lambda _=False,j=i:self.navigate(j),'nav'); b.setCheckable(True); b.setAccessibleName(name); nav.addWidget(b); self.navbuttons.append(b)
         nav.addStretch(); nav.addWidget(label('ENGINE','eyebrow')); self.rail_status=label('●  Paused','muted'); nav.addWidget(self.rail_status)
-        nav.addSpacing(8); nav.addWidget(label('FLOW STUDIO  /  0.9.7.1','tiny'))
+        nav.addSpacing(8); nav.addWidget(label('FLOW STUDIO  /  '+VERSION,'tiny'))
         workspace=QWidget(); self.workspace=workspace; shell.addWidget(workspace,1); content=QVBoxLayout(workspace); self.content=content; content.setContentsMargins(20,14,20,12); content.setSpacing(10)
         header=QFrame(); header.setObjectName("header"); top=QHBoxLayout(header); top.setContentsMargins(14,9,14,9); top.setSpacing(9); content.addWidget(header)
         dev=QVBoxLayout(); dev.setSpacing(3); dev.addWidget(label('AMKETTE  /  XS FLOW','eyebrow')); self.device=label('Scanning receiver…','device'); dev.addWidget(self.device); top.addLayout(dev,1)
@@ -311,6 +312,9 @@ class Window(QMainWindow):
             if widget.isEnabled(): widget.setChecked(self.prefs[key])
     def finish_launch(self,autostart=False):
         self.configure_hotkey()
+        if getattr(self,'first_installed_launch',False):
+            self.logged.emit('First launch of packaged release: automatic engine start skipped. Verify the receiver and start manually.')
+            self.open_window(); return
         if self.prefs['auto_engine']:
             if self.crash_marker.previous_unclean or self.crash_marker.error:
                 self.logged.emit('Recovery: automatic engine startup blocked; start manually.'); self.open_window(); return
@@ -789,18 +793,28 @@ def configure_app(app):
     app.setPalette(palette)
     app.setStyleSheet((STYLE + PREMIUM_STYLE).replace("__FLOW_CHEVRON__", (Path(__file__).resolve().parent / "assets" / "chevron.svg").as_posix()).replace("__FLOW_ASSETS__", (Path(__file__).resolve().parent / "assets").as_posix()))
 
-if __name__=='__main__':
-    app=QApplication([arg for arg in sys.argv if arg!='--autostart']); configure_app(app)
+def run_application():
+    set_app_id()
+    app=QApplication([arg for arg in sys.argv if arg!='--autostart'])
+    app.setApplicationName('FLOW Studio'); app.setApplicationVersion(VERSION)
+    app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent/'assets'/'flow.ico')))
+    configure_app(app)
     STORE.parent.mkdir(parents=True,exist_ok=True)
     lock=QLockFile(str(STORE.parent/'flowstudio.lock')); lock.setStaleLockTime(0)
     if not lock.tryLock(0):
         if '--autostart' not in sys.argv: QMessageBox.information(None,'FLOW Studio','FLOW Studio is already running, or its lock could not be acquired. Check the system tray.')
-        sys.exit(1)
-    w=Window(); autostart='--autostart' in sys.argv
-    if not (autostart and w.prefs['start_in_tray'] and QSystemTrayIcon.isSystemTrayAvailable() and not (w.prefs['auto_engine'] and w.prefs['manual_verification'])): w.show()
-    app.aboutToQuit.connect(w.shutdown_session)
-    app.commitDataRequest.connect(lambda *_: w.stop())
-    QTimer.singleShot(0,lambda: w.finish_launch(autostart))
-    try: result=app.exec()
-    finally: lock.unlock()
-    sys.exit(result)
+        return 1
+    try:
+        with installer_guard():
+            w=Window(); autostart='--autostart' in sys.argv
+            w.first_installed_launch=first_frozen_launch(STORE.parent)
+            if w.first_installed_launch or not (autostart and w.prefs['start_in_tray'] and QSystemTrayIcon.isSystemTrayAvailable() and not (w.prefs['auto_engine'] and w.prefs['manual_verification'])): w.show()
+            app.aboutToQuit.connect(w.shutdown_session)
+            app.commitDataRequest.connect(lambda *_: w.stop())
+            QTimer.singleShot(0,lambda: w.finish_launch(autostart))
+            return app.exec()
+    finally:
+        lock.unlock()
+
+if __name__=='__main__':
+    sys.exit(run_application())

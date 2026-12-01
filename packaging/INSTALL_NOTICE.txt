@@ -1,0 +1,7 @@
+FLOW Studio 1.0.0 | Windows x64
+
+Quit every running copy of FLOW Studio using the tray menu before installing or upgrading. Disable Launch with Windows in any older source installation first. Existing profiles and settings in %LOCALAPPDATA%\FlowStudio are shared with the installed app and will not be deleted on uninstall. Back them up before upgrading. Previously enabled automatic engine activation may still apply; turn it off in the old app before switching builds.
+
+The app installer does not install, upgrade or remove the Interception kernel driver. A compatible driver must already be installed for remapping. If you have the working driver, do not reinstall it. For a new machine, follow SETUP_DRIVER.md and use the official driver installer separately. Windows may block this legacy driver; never disable Windows security protections to install it.
+
+This is an unsigned personal-use build candidate. Windows installer and hardware validation are required. Review third-party licenses before distributing it.

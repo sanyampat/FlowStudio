@@ -1,4 +1,5 @@
 """Bounded DSL and cancellable playback, independent of GUI and HID capture."""
+from contextlib import contextmanager
 import ntpath
 import os
 import subprocess
@@ -47,20 +48,56 @@ def parse_extra(command, arg, parse_keys):
     raise ValueError('Unknown action: '+command)
 
 
+def script_python():
+    if not getattr(sys, 'frozen', False):
+        return sys.executable
+    # A frozen FlowStudio.exe is not a Python interpreter. Require an explicit,
+    # existing absolute path to an external Python installation or virtualenv.
+    exe = os.environ.get('FLOW_PYTHON_EXE', '').strip()
+    if (not ntpath.isabs(exe) or len(ntpath.splitdrive(exe)[0]) != 2
+            or ntpath.splitdrive(exe)[0][1:] != ':'
+            or ntpath.basename(exe).lower() != 'python.exe'
+            or not os.path.isfile(exe)):
+        raise RuntimeError('Set FLOW_PYTHON_EXE to the full path of an installed python.exe, then restart FLOW Studio.')
+    return exe
+
+
+@contextmanager
+def external_dll_search():
+    # PyInstaller adds its bundle to the process DLL search path. Clear that
+    # override only during external program launch, then restore it.
+    if os.name != 'nt' or not getattr(sys, 'frozen', False):
+        yield
+        return
+    import ctypes
+    from ctypes import wintypes
+    fn = ctypes.WinDLL('kernel32', use_last_error=True).SetDllDirectoryW
+    fn.argtypes = [wintypes.LPCWSTR]; fn.restype = wintypes.BOOL
+    if not fn(None):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        yield
+    finally:
+        if not fn(sys._MEIPASS):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+
 def launch_local(kind, value):
     """Explicit user opt-in required by caller. No shell command strings or elevation."""
     if kind == 'launch' and value.lower().startswith(('https://','http://')):
-        os.startfile(value); return
+        with external_dll_search(): os.startfile(value)
+        return
     if not os.path.isfile(value): raise ValueError('Local file not found: '+value)
     if kind == 'launch':
-        os.startfile(value); return
+        with external_dll_search(): os.startfile(value)
+        return
     if value.lower().endswith('.py'):
-        if getattr(sys, 'frozen', False): raise RuntimeError('Python scripts require a source Python installation.')
-        args = [sys.executable, value]
+        args = [script_python(), value]
     else:
         powershell = os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
         args = [powershell, '-NoProfile', '-NonInteractive', '-File', value]
-    subprocess.Popen(args, cwd=os.path.dirname(value), shell=False)
+    with external_dll_search():
+        subprocess.Popen(args, cwd=os.path.dirname(value), shell=False)
 
 
 def play(steps, valid, keyboard, mouse_factory, cancel, allow_launch=False, launcher=launch_local, log=lambda _:None):

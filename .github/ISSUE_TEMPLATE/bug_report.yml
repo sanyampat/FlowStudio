@@ -1,0 +1,37 @@
+name: Bug report
+description: Report a reproducible FLOW Studio problem
+title: "[Bug]: "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: FLOW version and Windows build
+      placeholder: 1.0.0 / Windows 11 x64
+    validations:
+      required: true
+  - type: input
+    id: receiver
+    attributes:
+      label: Mouse model, receiver mode and driver version
+      placeholder: XS Flow / 2.4 GHz / Interception version
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce and expected / actual behavior
+      description: Use a harmless test macro. Stop immediately if unrelated input is affected.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostic export or relevant error
+      description: Do not attach passwords, recordings, personal paths or raw device IDs.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I checked existing issues and removed private information.
+          required: true

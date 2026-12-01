@@ -1,0 +1,4 @@
+repeat 3
+text FLOW_TEST
+key enter
+wait 250

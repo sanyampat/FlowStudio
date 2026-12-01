@@ -1,7 +1,8 @@
 """Persistent preferences and per-user startup. No device I/O."""
 import json, os, sys, subprocess, tempfile
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from threading import Lock
 from uuid import uuid4
 
 DEFAULTS = dict(start_in_tray=False, close_to_tray=False, auto_engine=False,
@@ -10,6 +11,8 @@ DEFAULTS = dict(start_in_tray=False, close_to_tray=False, auto_engine=False,
                 active_profile='Default')
 RUN_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
 RUN_NAME = 'FLOW Studio'
+_BACKUP_LOCK = Lock()
+_BACKUP_TIME_FORMAT = '%Y%m%d_%H%M%S_%f'
 
 def normalize(value):
     if not isinstance(value, dict) or type(value.get('version')) is not int or value['version'] != 1:
@@ -82,11 +85,23 @@ def backup_profiles(path, keep=10):
     path=Path(path)
     if not path.exists(): return None
     folder=path.parent/'backups'; folder.mkdir(parents=True,exist_ok=True)
-    name='profiles_'+datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S_%f')+'_'+uuid4().hex[:8]+'.json'
-    dest=folder/name
-    # Preserve original bytes, even if the existing file is malformed.
-    with dest.open('xb') as f: f.write(path.read_bytes())
-    for old in sorted(folder.glob('profiles_*.json'),reverse=True)[keep:]:
-        try: old.unlink()
-        except OSError: pass
-    return dest
+    # Windows wall-clock timestamps may repeat across consecutive calls.
+    # Keep the timestamp portion strictly increasing, including after restart.
+    # The existing filename format and lexical recovery order remain compatible.
+    with _BACKUP_LOCK:
+        stamp=datetime.now(timezone.utc)
+        for previous in sorted(folder.glob('profiles_*.json'),reverse=True):
+            try:
+                last=datetime.strptime(previous.name[9:31],_BACKUP_TIME_FORMAT).replace(tzinfo=timezone.utc)
+            except ValueError:
+                continue
+            if stamp<=last: stamp=last+timedelta(microseconds=1)
+            break
+        name='profiles_'+stamp.strftime(_BACKUP_TIME_FORMAT)+'_'+uuid4().hex[:8]+'.json'
+        dest=folder/name
+        # Preserve original bytes, even if the existing file is malformed.
+        with dest.open('xb') as f: f.write(path.read_bytes())
+        for old in sorted(folder.glob('profiles_*.json'),reverse=True)[keep:]:
+            try: old.unlink()
+            except OSError: pass
+        return dest

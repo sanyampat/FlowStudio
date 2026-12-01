@@ -1,0 +1,3 @@
+keydown shift
+wait 250
+keyup shift

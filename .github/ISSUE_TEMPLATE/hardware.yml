@@ -1,0 +1,23 @@
+name: Hardware compatibility
+description: Share a device-specific test result
+title: "[Compatibility]: "
+body:
+  - type: input
+    id: hardware
+    attributes:
+      label: Mouse model, VID/PID (not serial), receiver mode
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Windows build, FLOW version, driver version
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Passed / failed / untested checks
+      description: Receiver detection, normal pointer, real keyboard isolation, macros, gestures, emergency stop, uninstall. Do not force unsupported driver installation.
+    validations:
+      required: true

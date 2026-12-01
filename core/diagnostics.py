@@ -1,4 +1,5 @@
 """Bounded, thread-safe diagnostics. No input content or identifying paths persisted."""
+from release_info import VERSION
 import ctypes
 import json
 import logging
@@ -116,14 +117,14 @@ class DiagnosticLog:
                         if e.get('event') in {c for _,c in EVENTS} and isinstance(e.get('utc'),str): entries.append({'utc':e['utc'],'event':e['event']})
                     except (ValueError,AttributeError): pass
         from app_settings import atomic_json
-        atomic_json(path,{'version':'0.9.7','exported_utc':utc(),'metrics':snapshot,'events':entries[-5000:]})
+        atomic_json(path,{'version':VERSION,'exported_utc':utc(),'metrics':snapshot,'events':entries[-5000:]})
 
 class CrashMarker:
     def __init__(self,path):
         self.path=Path(path); self.previous_unclean=self.path.exists(); self.error=False
         try:
             from app_settings import atomic_json
-            atomic_json(self.path,{'started_utc':utc(),'version':'0.9.7'})
+            atomic_json(self.path,{'started_utc':utc(),'version':VERSION})
         except OSError: self.error=True
     def clean(self):
         if not self.error:

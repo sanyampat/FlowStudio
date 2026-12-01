@@ -1,0 +1,24 @@
+name: Regression tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run simulated unit tests
+        run: python -m unittest discover -s tests -q
+      - name: Compile source syntax
+        run: python -m compileall -q main.py app_settings.py release_info.py core ui tests tools

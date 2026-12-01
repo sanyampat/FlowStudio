@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1517" height="834" viewBox="155 400 918.496 505.0">
+ <defs><linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4d606c"/><stop offset="1" stop-color="#202a34"/></linearGradient></defs>
+ <!-- Original abstract control map, not a photograph or CAD drawing. -->
+ <path d="M207 696 Q200 620 283 557 L602 435 Q764 415 882 471 Q1017 537 1027 645 L1005 743 Q978 798 911 840 L735 874 Q622 889 482 842 L259 771 Q218 748 207 696Z" fill="#202a34" stroke="#778995" stroke-width="3"/>
+ <path d="M207 696 Q200 620 283 557 L602 435 Q764 415 882 471 Q968 506 967 594 Q960 650 865 688 L614 776 Q536 804 432 764 L260 716Z" fill="url(#body)" stroke="#71818f" stroke-width="3"/>
+ <path d="M267 564 L579 446 Q657 431 708 440 L431 601 M207 696 L325 661 M432 764 L566 705" fill="none" stroke="#a4b2bc" stroke-width="3" opacity=".7"/>
+ <ellipse cx="381" cy="646" rx="53" ry="24" transform="rotate(-40 381 646)" fill="#12191e" stroke="#b6f36b" stroke-width="4"/>
+ <path d="M354 660 L371 676 M366 646 L383 662 M379 634 L395 649 M393 623 L410 638" stroke="#71818f" stroke-width="5" stroke-linecap="round"/>
+ <ellipse cx="758" cy="542" rx="53" ry="21" transform="rotate(-40 758 542)" fill="#151d24" stroke="#b6f36b" stroke-width="4"/>
+ <path d="M734 552 L747 566 M748 539 L761 553 M763 526 L776 540" stroke="#71818f" stroke-width="5" stroke-linecap="round"/>
+ <rect x="715" y="637" width="64" height="26" rx="10" transform="rotate(-38 747 650)" fill="#182029" stroke="#a4b2bc" stroke-width="3"/>
+ <rect x="784" y="572" width="64" height="26" rx="10" transform="rotate(-38 816 585)" fill="#182029" stroke="#a4b2bc" stroke-width="3"/>
+ <ellipse cx="853" cy="818" rx="53" ry="17" transform="rotate(-12 853 818)" fill="#182029" stroke="#b6f36b" stroke-width="3"/>
+ <text x="511" y="851" font-family="sans-serif" font-size="17" letter-spacing="3" fill="#b0bcc5">CONTROL MAP / SCHEMATIC</text>
+</svg>
