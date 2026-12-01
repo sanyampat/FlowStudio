@@ -213,7 +213,7 @@ class Window(QMainWindow):
         for i,(glyph,name) in enumerate([('◈','Button mapping'),('▤','Profiles'),('◎','Device'),('≋','Activity'),('⌘','Macro Studio'),('⇄','App profiles'),('✥','Gestures')]):
             b=button(f'{glyph}   {name}',lambda _=False,j=i:self.navigate(j),'nav'); b.setCheckable(True); nav.addWidget(b); self.navbuttons.append(b)
         nav.addStretch(); nav.addWidget(label('ENGINE','eyebrow')); self.rail_status=label('●  Paused','muted'); nav.addWidget(self.rail_status)
-        nav.addSpacing(8); nav.addWidget(label('FLOW STUDIO  /  0.9.1','tiny'))
+        nav.addSpacing(8); nav.addWidget(label('FLOW STUDIO  /  0.9.2','tiny'))
         workspace=QWidget(); shell.addWidget(workspace,1); content=QVBoxLayout(workspace); content.setContentsMargins(26,22,26,18); content.setSpacing(16)
         header=QFrame(); header.setObjectName("header"); top=QHBoxLayout(header); top.setContentsMargins(16,12,16,12); top.setSpacing(12); content.addWidget(header)
         dev=QVBoxLayout(); dev.setSpacing(3); dev.addWidget(label('AMKETTE  /  XS FLOW','eyebrow')); self.device=label('Scanning receiver…','device'); dev.addWidget(self.device); top.addLayout(dev,1)
@@ -413,7 +413,7 @@ class Window(QMainWindow):
         if self.engine.running:
             QMessageBox.warning(self,'Engine stopping','The driver is still shutting down. Please retry closing.'); event.ignore(); return
         if not self.hardware.shutdown():
-            QMessageBox.information(self,'Status query in progress','Periodic telemetry is off. A HID status request is still finishing. Retry closing once the request has completed.'); event.ignore(); return
+            QMessageBox.information(self,'Status query in progress','Periodic telemetry is off. A HID worker is still finishing. Retry closing once it has completed.'); event.ignore(); return
         self.tray.hide(); event.accept()
 
 STYLE='''
