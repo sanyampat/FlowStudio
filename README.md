@@ -1,73 +1,171 @@
-<p align="center"><img src="docs/branding/banner.png" alt="FLOW Studio — Your mouse. Your workflow." width="100%"></p>
-
 <p align="center">
-  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-8acb50">
-  <img alt="Windows x64" src="https://img.shields.io/badge/platform-Windows%20x64-3478bd">
-  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB">
-  <img alt="Hardware validation" src="https://img.shields.io/badge/hardware-one%20PC%20validated-8acb50">
+  <img src="docs/branding/banner.png" alt="FLOW Studio — Your mouse. Your workflow." width="100%">
 </p>
 
-# FLOW Studio
+<p align="center">
+  <a href="https://github.com/sanyampat/FlowStudio/releases"><img src="https://img.shields.io/badge/version-1.0.0-8acb50?style=flat-square" alt="Version 1.0.0"></a>
+  <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/UI-PySide6-41CD52?style=flat-square&logo=qt&logoColor=white" alt="PySide6">
+  <a href="https://github.com/sanyampat/FlowStudio/actions/workflows/tests.yml"><img src="https://github.com/sanyampat/FlowStudio/actions/workflows/tests.yml/badge.svg?branch=main" alt="Regression tests"></a>
+  <a href="https://github.com/sanyampat/FlowStudio/stargazers"><img src="https://img.shields.io/github/stars/sanyampat/FlowStudio?style=flat-square" alt="GitHub stars"></a>
+</p>
 
-Your mouse. Your workflow. An independent desktop companion for the Amkette XS Flow wireless mouse, designed for productivity, creative work and custom automation. No official affiliation with Amkette.
+<h1 align="center">FLOW Studio</h1>
+<p align="center"><b>Your mouse. Your workflow.</b></p>
+<p align="center">An independent Windows companion for the Amkette XS Flow wireless mouse.<br>Remap buttons, build powerful macros and automate everyday workflows.</p>
 
-**[Windows download / installation](docs/INSTALL.md)** · [Macro gallery](community/README.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contribute](CONTRIBUTING.md)
+<p align="center">
+  <a href="https://github.com/sanyampat/FlowStudio/releases"><img src="https://img.shields.io/badge/Windows-Releases-8acb50?style=for-the-badge&logo=windows&logoColor=white" alt="Windows releases"></a>
+</p>
+<p align="center">
+  <a href="docs/INSTALL.md">Installation</a> · <a href="community/README.md">Macro Gallery</a> · <a href="docs/TROUBLESHOOTING.md">Troubleshooting</a> · <a href="https://github.com/sanyampat/FlowStudio/issues">Report a Bug</a>
+</p>
 
-> **Release status:** the original v1.0 installer passed 13/13 checks on the developer's Windows 11 x64 PC. This public-source preparation uses that build and its Windows hotfix, with an original schematic instead of the product photo. The revised public bundle needs a fresh Windows check. Installer redistribution is pending dependency and asset licensing review; until then, build locally using the official driver DLL.
+> **Release status:** The original v1.0.0 installer passed all 13 final validation checks on the developer's Windows 11 x64 PC. This repository includes the Windows build hotfix and a replacement control-map illustration. Public installer redistribution is pending dependency licensing review and fresh Windows validation. Until then, follow the local build guide rather than downloading unofficial repacks.
 
-## What can it do?
+## Why FLOW Studio?
 
-| Feature | Description |
-|---|---|
-| Device-specific button mapping | Target the supported receiver rather than every keyboard and mouse. |
-| Macro Studio | Compose shortcuts, delays, text, key holds, clicks, scrolling, repeat sequences and optional local launches. |
-| Smart profiles | Change assignments based on the foreground application. |
-| Gestures | Tap, hold, double press, chords, directional gestures and hold-to-repeat. |
-| Radial quick actions | Hold a supported button, select one of eight directions, release to execute. |
-| Hardware intelligence | Opt-in observation of physical DPI changes; battery readings experimental. |
-| Diagnostics | CPU, working set, internal processing time, job outcomes, local rotating logs and recovery controls. |
-| Background operation | Tray controls, opt-in startup and emergency stop. |
+FLOW Studio started as a personal project to give the Amkette XS Flow more customization options. It has since grown into a desktop automation suite built around device-specific input interception, reusable macros, application-aware profiles and a floating radial menu.
+
+The goal is simple: make everyday shortcuts and repetitive workflows accessible directly from the mouse, without globally remapping other keyboards and mice.
+
+## Features
+
+| Feature | What you can do |
+| --- | --- |
+| Device-specific remapping | Assign actions to supported receiver buttons and horizontal scrolling while preserving unrelated input devices. |
+| Macro Studio | Build keyboard shortcuts, text sequences, waits, key holds, mouse clicks, scrolling, repeat sequences and optional local application/script launches. |
+| Input recording | Record keyboard shortcuts or individual key and mouse actions with timing; edit them before saving. |
+| Smart profiles | Automatically switch mappings based on the foreground application. |
+| Advanced gestures | Assign tap, long press, double press, chords, directional gestures and hold-to-repeat actions to supported buttons. |
+| Radial quick actions | Hold a button, select one of eight directions and release to run the selected macro. |
+| Hardware intelligence | Observe physical DPI stage changes through opt-in HID monitoring. |
+| Performance diagnostics | Monitor CPU usage, working set, internal processing and queue latency, macro outcomes and worker health. |
+| Background operation | Use the system tray, optional startup, controlled receiver recovery and emergency stop. |
+| Windows packaging | Build a standalone x64 application and installer; preserve existing user data when upgrading. |
+
+## Radial Quick Actions
+
+Turn a supported side button or middle click into an eight-direction shortcut menu:
+
+1. Assign the radial trigger and up to eight actions in the Radial menu workspace.
+2. Hold the trigger until the overlay appears.
+3. Move toward an action to highlight it, then release to execute.
+
+A short tap keeps its normal mapping. Return to the center to cancel. Menus can be customized per profile for coding, editing or general productivity.
 
 ## Getting started
 
-1. Check [compatibility and installation](docs/INSTALL.md). This software requires the legacy Interception input filter for remapping. Obtain it only from its [official release page](https://github.com/oblitum/Interception/releases); FLOW does not install the kernel driver itself.
-2. Open FLOW Studio, verify exactly one matching receiver, and assign a harmless macro in a scratch application such as Notepad.
-3. Save, explicitly enable device-specific interception, then click **Start engine**. Try a short tap or configure a radial menu. Stop before modifying mappings.
+### Requirements
+
+- Windows x64; one Windows 11 x64 PC has been hardware-validated.
+- Amkette XS Flow in **2.4 GHz USB receiver mode**, VID `32C2`, PID `0066`.
+- Compatible Interception driver and official x64 API DLL. See [driver setup](SETUP_DRIVER.md) for the exact required DLL and installation instructions.
+- Python 3.12 x64 for local source builds. A packaged application does not require Python for ordinary use; Python-script macros need an external interpreter.
+
+Bluetooth remapping, other mouse models, ARM64, and broader Windows/firmware compatibility have not been validated. The legacy kernel driver is a separate prerequisite and is not installed automatically by FLOW Studio.
+
+### Installation
+
+1. Read the [installation guide](docs/INSTALL.md) and [driver setup guide](SETUP_DRIVER.md).
+2. Obtain the driver and API DLL from the [official Interception releases](https://github.com/oblitum/Interception/releases). If your driver already works, do not reinstall it. Do not bypass Windows security or driver-signing protections.
+3. Follow the [Windows build guide](INSTALL_WINDOWS.md) to build and install locally while public binaries are pending.
+4. Open FLOW Studio, verify exactly one matching receiver, assign a harmless test macro, save, enable device-specific interception and start the engine.
+
+Test in Notepad before using macros in other applications. **Emergency stop: `Ctrl + Alt + F12`.** Stop the engine before editing mappings or disconnecting the receiver. Keep a spare input device available during driver setup.
+
+## Macro examples
+
+**Copy to clipboard**
 
 ```text
-text Hello from FLOW Studio!
-wait 250
-key enter
+key ctrl+c
 ```
 
-**Emergency stop:** Ctrl + Alt + F12. If input becomes unreliable, stop using the engine, quit normally if possible, and follow the [recovery guide](docs/TROUBLESHOOTING.md). Never weaken Windows security to install a legacy driver.
+**Repeat a message three times**
 
-## Compatibility
+```text
+repeat 3
+text Hello from FLOW Studio!
+key enter
+wait 250
+```
 
-- Target: Amkette XS Flow in 2.4 GHz USB receiver mode, VID `32C2`, PID `0066` (one keyboard and one mouse interface).
-- Validated on one Windows 11 x64 machine; wider Windows versions, different firmware, Bluetooth remapping, ARM64 and other mice are not validated.
-- DPI stage detection is observational; nominal values are inferred, not calibrated. Battery accuracy and software DPI writes are not supported claims. No onboard programming.
-- Recording is opt-in and temporarily observes supported input globally. Do not record passwords or confidential content. Macro cancellation does not undo completed external actions.
+**Hold a key for one second**
+
+```text
+keydown shift
+wait 1000
+keyup shift
+```
+
+Explore more examples in the [community macro gallery](community/README.md). Only run trusted macros and scripts; recording is opt-in and temporarily observes supported input globally. Never record passwords or confidential content. Cancelling playback cannot undo actions already performed.
 
 ## Build from source
 
-Windows x64, Python 3.12, and the official x64 API DLL are required. Install dependencies in a virtual environment, place the DLL at `driver/x64/interception.dll`, then run `python main.py`. See [Windows build instructions](INSTALL_WINDOWS.md) for the installer builder, tests and rollback.
+Open PowerShell on Windows x64:
 
 ```powershell
+git clone https://github.com/sanyampat/FlowStudio.git
+cd FlowStudio
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -q
+```
+
+Obtain the official x64 Interception API DLL as described in [SETUP_DRIVER.md](SETUP_DRIVER.md), place it at `driver/x64/interception.dll`, then launch:
+
+```powershell
 .\.venv\Scripts\python.exe main.py
 ```
 
-Tests use simulated input and do not require installing a kernel driver. They do not establish compatibility on every PC.
+To create a standalone Windows build, follow [INSTALL_WINDOWS.md](INSTALL_WINDOWS.md). The repository intentionally excludes driver binaries, virtual environments and compiled executables.
 
-## Explore and contribute
+## Architecture
 
-- [Architecture and development](docs/ARCHITECTURE.md)
-- [Community macro gallery](community/README.md)
-- [Version history](CHANGELOG.md)
-- [Contribution guide](CONTRIBUTING.md) and [security reporting](SECURITY.md)
-- [Third-party licenses and publication gates](THIRD_PARTY.md) · [Maintainer publication guide](docs/PUBLISHING.md)
+| Layer | Responsibility |
+| --- | --- |
+| `core/` | Device discovery, input interception, macro playback, gestures, radial routing and diagnostics. |
+| `ui/` | PySide6 desktop interface and radial overlay. |
+| `research/` | HID investigation and experimental hardware tools. |
+| `tests/` | Regression and simulated-input tests. |
+| `packaging/` | PyInstaller and Inno Setup build configuration. |
+| `community/` | Reusable macro recipes. |
 
-The source-license decision is pending maintainer approval; see [licensing](docs/LICENSING.md). Third-party components retain their own terms. No remote telemetry service is used by FLOW's diagnostics; exports are voluntary. Review exports before sharing.
+Read the [architecture documentation](docs/ARCHITECTURE.md) for details. GitHub Actions runs simulated regression tests on Windows and Linux; passing tests do not certify physical hardware compatibility.
+
+## Project status & roadmap
+
+- [x] Device-specific mapping and macro playback
+- [x] Smart profiles and advanced gestures
+- [x] Visual Macro Studio and radial quick actions
+- [x] Observational DPI monitoring and diagnostics
+- [x] Standalone Windows build validated on the developer's PC
+- [ ] Public installer licensing clearance and clean-machine validation
+- [ ] Broader hardware and Windows compatibility testing
+- [ ] More community macro recipes and real-world workflow demonstrations
+
+DPI stages are observational and nominal values are inferred, not calibrated. Battery accuracy, software DPI writes and onboard programming are not supported claims. See the [changelog](CHANGELOG.md) for the complete development history.
+
+## Community & contributing
+
+Feedback, bug reports, macro recipes and compatibility reports are welcome.
+
+- [Report a bug or request a feature](https://github.com/sanyampat/FlowStudio/issues).
+- Read the [contribution guide](CONTRIBUTING.md) before proposing changes and the [code of conduct](CODE_OF_CONDUCT.md) before participating.
+- Report vulnerabilities through the process in [SECURITY.md](SECURITY.md), not public issues.
+
+If you find FLOW Studio useful, consider starring the repository. It helps other users discover the project.
+
+## Privacy, licensing & credits
+
+FLOW Studio diagnostics use local rotating logs, not a remote telemetry service. Diagnostic exports are voluntary; review them before sharing. The application stores user settings separately under `%LOCALAPPDATA%\FlowStudio`.
+
+The license for original project code is pending maintainer approval; see [licensing and publication gates](docs/LICENSING.md). Third-party components retain their own terms. See [THIRD_PARTY.md](THIRD_PARTY.md) for the dependency review and credits, including Interception, Qt/PySide6, HIDAPI and pynput. A public-source license does not automatically clear third-party binaries for redistribution.
+
+FLOW Studio is an independent, unofficial project and is not affiliated with or endorsed by Amkette. All third-party names and trademarks belong to their respective owners.
+
+---
+
+<p align="center">Built for the way you work.<br><b>FLOW Studio</b> · <a href="https://github.com/sanyampat/FlowStudio">sanyampat/FlowStudio</a></p>
