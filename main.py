@@ -92,7 +92,7 @@ def heading(kicker, title, description=''):
         d=label(description,'muted'); d.setWordWrap(True); l.addWidget(d)
     return w
 
-# Direct highlights on the original public-build control-map schematic.
+# Control outlines on the user-supplied mouse artwork.
 # Coordinates refer to the 1240 x 1240 logical reference view, not to widget pixels.
 # The X1/X2 ordering and extra-button physical location remain provisional.
 REGIONS = [
@@ -107,7 +107,7 @@ REGIONS = [
     ("Thumb-rest button (location unverified)", ("F11 mode", "Win+D mode"),
      [(817,820),(851,795),(898,800),(918,808),(892,828),(852,837)]),
 ]
-# The public schematic retains the legacy logical coordinate transform.
+# The transparent artwork is cropped to its nontransparent bounds (1517 x 834).
 SOURCE_SCALE = 2048 / 1240
 CROP_X, CROP_Y = 256, 660
 
@@ -120,8 +120,8 @@ CONTROL_CARDS = [
     ('Rear side button', 'X2 / X1*'),
     ('Thumb-rest button*', 'F11 / Win+D*'),
 ]
-ANCHORS = [(381,646),(758,542),(747,650),(816,585),(853,818)]
-MARKERS = [(23,146),(518,18),(458,321),(659,97),(653,278)]
+ANCHORS = [(375,646),(758,542),(747,650),(816,585),(853,818)]
+MARKERS = [(32,146),(518,32),(458,312),(659,97),(653,278)]
 CANVAS_W, CANVAS_H = 710, 344
 
 class MouseMap(QWidget):

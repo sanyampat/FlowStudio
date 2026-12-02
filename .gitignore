@@ -46,3 +46,7 @@ driver_setup.json
 
 .public-build-venv/
 driver_setup.json
+
+.public-build-venv/
+driver_setup.json
+driver_reboot_pending.json

@@ -1,0 +1,9 @@
+FLOW Studio v1.0.2 — Photo and hotspot update
+
+Apply to the v1.0.2 source project. Close FLOW Studio first; back up main.py and assets/xs_flow.png. Extract into the project root and replace those two files. This restores the user-supplied artwork, trimmed only to remove transparent margins. The original control polygons already match the same photo; the main-wheel anchor and three callout positions have been refined. No engine, setup, or other UI changes.
+
+Run python main.py from the source environment to preview, or rebuild the installer using the existing Build-Windows.ps1. An already-installed EXE will not be changed by editing source.
+
+Public distribution: use the image only if you have redistribution rights. This patch does not clear the image or third-party library/driver licenses. If rights are not established, keep this patch local and retain the schematic in public builds.
+
+Validation: 319 existing regression tests passed in Linux, all five anchors verified inside control polygons and artwork, marker halos fit the logical canvas. Native PySide6 rendering and physical mouse behavior were not tested here. Side X1/X2 and thumb-rest physical mapping caveats remain.
