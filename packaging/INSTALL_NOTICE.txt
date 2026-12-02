@@ -1,7 +1,7 @@
-FLOW Studio 1.0.1 | Windows x64 | Unsigned distribution candidate
+FLOW Studio 1.0.2 | Windows x64 | Unsigned distribution candidate
 
 Quit older FLOW Studio versions through the system tray. Back up %LOCALAPPDATA%\FlowStudio and disable older startup/auto-engine options. Your settings and macros will be retained.
 
-No Interception kernel driver or API DLL is shipped. First launch provides a guide for obtaining the exact official x64 library and checking the receiver. The kernel driver must be installed separately if compatible. Do not reinstall a working driver. Never disable Windows security protections to install it. Keep a spare keyboard and mouse available. If the driver is blocked, stop.
+No Interception kernel driver or API DLL is shipped. First launch offers consent-based download of the verified official x64 library and checks the receiver. Only if the driver is missing, the user can approve a separate elevated official installer and then restart Windows. Do not reinstall a working driver. Never disable Windows security protections to install it. Keep a spare keyboard and mouse available. If the driver is blocked, stop.
 
 This candidate is for local testing until third-party review, license obligations and Windows validation have been completed. See THIRD_PARTY.md and the included compliance-review evidence. FLOW Studio is independent and not affiliated with Amkette.

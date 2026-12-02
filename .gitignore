@@ -43,3 +43,6 @@ capture_*.json
 
 .public-build-venv/
 driver_setup.json
+
+.public-build-venv/
+driver_setup.json

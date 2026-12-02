@@ -63,11 +63,11 @@ class PublicSetupTests(unittest.TestCase):
     def test_version_consistency(self):
         from release_info import VERSION
         root=Path(__file__).resolve().parents[1]
-        self.assertEqual(VERSION,'1.0.1')
-        self.assertIn('FLOW_Studio_1.0.1_Setup_x64',(root/'packaging/FlowStudio.iss').read_text())
+        self.assertEqual(VERSION,'1.0.2')
+        self.assertIn('FLOW_Studio_1.0.2_Setup_x64',(root/'packaging/FlowStudio.iss').read_text())
         self.assertNotIn('$DriverDll',(root/'Build-Windows.ps1').read_text())
     def test_read_only_probe_success(self):
-        with patch.object(setup,'os',Mock()) as fake_os:
+        with patch.object(setup,'os',Mock()) as fake_os, patch('core.driver_install.pending_state',return_value='none'):
             # Mock's name parameter is not an attribute.
             fake_os.name='nt'
             with patch.object(setup.platform,'machine',return_value='AMD64'), patch.object(setup.struct,'calcsize',return_value=8), patch.object(setup,'dll_ready',return_value=True), patch('core.interception.verify_receiver') as verify, patch('core.interception.Driver') as driver:
@@ -76,5 +76,5 @@ class PublicSetupTests(unittest.TestCase):
                 driver.return_value.filter.assert_not_called(); driver.return_value.send.assert_not_called()
     def test_probe_rejects_ambiguous_receiver(self):
         fake=Mock(); fake.name='nt'
-        with patch.object(setup,'os',fake), patch.object(setup.platform,'machine',return_value='AMD64'), patch.object(setup.struct,'calcsize',return_value=8), patch.object(setup,'dll_ready',return_value=True), patch('core.interception.verify_receiver',side_effect=RuntimeError), patch('core.interception.Driver') as driver:
+        with patch('core.driver_install.pending_state',return_value='none'), patch.object(setup,'os',fake), patch.object(setup.platform,'machine',return_value='AMD64'), patch.object(setup.struct,'calcsize',return_value=8), patch.object(setup,'dll_ready',return_value=True), patch('core.interception.verify_receiver',side_effect=RuntimeError), patch('core.interception.Driver') as driver:
             self.assertEqual(setup.probe_receiver(),3); driver.assert_not_called()

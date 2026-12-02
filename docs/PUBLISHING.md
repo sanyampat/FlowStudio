@@ -16,7 +16,7 @@ git add .
 git status --short
 git diff --cached --stat
 # Inspect all staged files first. No binaries, private profiles or credentials.
-git commit -m "Prepare FLOW Studio v1.0.1 community repository"
+git commit -m "Prepare FLOW Studio v1.0.2 community repository"
 git branch -M main
 $repo = Read-Host 'GitHub repository HTTPS URL (https://github.com/yourname/FlowStudio.git)'
 git remote add origin $repo
@@ -32,14 +32,14 @@ Read [LICENSING.md](LICENSING.md) and [THIRD_PARTY.md](../THIRD_PARTY.md). Resol
 Generate checksum for the exact final installer in its output directory:
 
 ```powershell
-$file = 'FLOW_Studio_1.0.1_Setup_x64.exe'
+$file = 'FLOW_Studio_1.0.2_Setup_x64.exe'
 $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $file" | Set-Content -Encoding ascii SHA256SUMS.txt
 ```
 
-Commit final source/docs, then create a draft release in GitHub > Releases > Draft a new release. Tag `v1.0.1` at the exact build commit, title `FLOW Studio v1.0.1`, paste/update the draft release notes, attach installer, checksum and required notices/source artifacts. Publish only when reviewed. See https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository.
+Commit final source/docs, then create a draft release in GitHub > Releases > Draft a new release. Tag `v1.0.2` at the exact build commit, title `FLOW Studio v1.0.2`, paste/update the draft release notes, attach installer, checksum and required notices/source artifacts. Publish only when reviewed. See https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository.
 
-Update README and INSTALL.md to state the actual release status and use the real download URL. Example: `https://github.com/YOUR_USERNAME/FlowStudio/releases/latest` (replace owner/repo; not a live link). The direct link for an exact tagged asset is `https://github.com/YOUR_USERNAME/FlowStudio/releases/download/v1.0.1/FLOW_Studio_1.0.1_Setup_x64.exe`. Do not claim downloads exist until uploaded. Update badges based on real results.
+Update README and INSTALL.md to state the actual release status and use the real download URL. Example: `https://github.com/YOUR_USERNAME/FlowStudio/releases/latest` (replace owner/repo; not a live link). The direct link for an exact tagged asset is `https://github.com/YOUR_USERNAME/FlowStudio/releases/download/v1.0.2/FLOW_Studio_1.0.2_Setup_x64.exe`. Do not claim downloads exist until uploaded. Update badges based on real results.
 
 ## 4. Grow the community
 

@@ -17,7 +17,7 @@ class Settings(QWidget):
         def check(l,key,title,description):
             w=QCheckBox(title); self.checks[key]=w; l.addWidget(w); l.addWidget(label(description,'tiny')); return w
         l=card('Driver setup')
-        l.addWidget(label('Import the official external DLL and check the receiver without activating macros.'))
+        l.addWidget(label('Download the verified official library, check your receiver and install the driver only if missing, with administrator approval.'))
         setup=QPushButton('Open driver setup'); setup.clicked.connect(window.open_driver_setup); l.addWidget(setup)
         l=card('Startup & background')
         self.launch=QCheckBox('Launch FLOW Studio when I sign in to Windows'); l.addWidget(self.launch)

@@ -1,4 +1,4 @@
-"""User-supplied Interception library. No downloads, elevation or filter writes."""
+"""Verified external Interception library and read-only setup checks."""
 import hashlib
 import os
 import platform
@@ -46,7 +46,11 @@ def dll_ready(data_dir=None):
 
 
 def import_dll(source, data_dir=None):
-    data = verified_bytes(source)
+    return import_verified_bytes(verified_bytes(source), data_dir)
+
+
+def import_verified_bytes(data, data_dir=None):
+    data = verify_bytes(data)
     target = external_dll(data_dir)
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(prefix='.interception-', suffix='.tmp', dir=target.parent)
@@ -61,6 +65,8 @@ def import_dll(source, data_dir=None):
 
 def setup_verified(data_dir):
     import json
+    from .driver_install import has_pending
+    if has_pending(data_dir): return False
     try:
         return dll_ready(data_dir) and json.loads((Path(data_dir)/'driver_setup.json').read_text(encoding='utf-8')) == {'sha256':EXPECTED_SHA256,'verified':True}
     except (OSError, ValueError):
@@ -70,12 +76,20 @@ def setup_verified(data_dir):
 def mark_verified(data_dir):
     from app_settings import atomic_json
     require_dll(data_dir)
+    from .driver_install import pending_state, pending_path
+    state = pending_state(data_dir)
+    if state not in ('none','restarted'): raise RuntimeError('Restart and recheck the driver first.')
     atomic_json(Path(data_dir)/'driver_setup.json', {'sha256':EXPECTED_SHA256,'verified':True})
+    if state == 'restarted': pending_path(data_dir).unlink()
 
 
 def probe_receiver():
     """Exit code protocol for isolated read-only child process; no raw IDs."""
     if os.name != 'nt' or struct.calcsize('P') != 8 or platform.machine().upper() not in ('AMD64','X86_64'): return 5
+    from .driver_install import pending_state
+    state = pending_state()
+    if state == 'waiting': return 6
+    if state == 'unknown': return 7
     if not dll_ready(): return 2
     from .interception import Driver, verify_receiver
     try:

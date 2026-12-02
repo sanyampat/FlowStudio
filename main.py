@@ -665,6 +665,8 @@ class Window(QMainWindow):
         if not self.engine.running and ok: self.crash_marker.clean()
         self.diagnostic_log.close()
     def closeEvent(self,event):
+        if getattr(self,'driver_setup_open',False):
+            event.ignore(); return
         if not self.quitting and self.prefs['close_to_tray'] and QSystemTrayIcon.isSystemTrayAvailable() and not self.studio.recording:
             self.hide(); event.ignore(); return
         if self.studio.recording: self.studio.finish_recording()

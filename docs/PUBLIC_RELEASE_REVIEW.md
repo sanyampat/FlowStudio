@@ -1,4 +1,4 @@
-# v1.0.1 release sign-off — NOT CLEARED
+# v1.0.2 release sign-off — NOT CLEARED
 
 Complete for the exact installer candidate. A successful build, a free price and a passing test suite are not redistribution permission. Do not publish the binary or describe it as cleared while any required item is unresolved.
 
@@ -20,7 +20,7 @@ For **every delivered component**, record exact file(s), upstream release/versio
 | Component | Upstream reference | Review/action |
 | --- | --- | --- |
 | Project source and graphics | Repository and commit | Confirm rights and adopt license (MIT draft in docs). No old product photograph. |
-| Interception (external) | https://github.com/oblitum/Interception | No binary shipped. Confirm private DirectIO compatibility workaround with upstream given API-only communication language; seek written permission if uncertain. Confirm noncommercial use scope. |
+| Interception (external) | https://github.com/oblitum/Interception | No binary shipped. Confirm private DirectIO compatibility workaround with upstream given API-only communication language, and the consent-based download and visible official installer invocation given the commercial license discussion of embedded silent installation; seek written permission if uncertain. Confirm noncommercial use scope. |
 | Qt Core/Gui/Widgets/Svg, plugins, Shiboken/PySide6 | https://doc.qt.io/qtforpython-6/licenses.html ; https://www.qt.io/development/open-source-lgpl-obligations | Determine actual modules and licensing; include full applicable texts, copyright notices, corresponding source/access and replacement/rebuild rights. Verify no incompatible GPL-only components. Inspect Qt third-party notices for native libraries/plugins. |
 | pynput and dependencies | https://github.com/moses-palmer/pynput | Confirm exact LGPL terms and include required source/notices. Frozen modules may need a reproducible rebuild/relink path with modified versions. |
 | HIDAPI / Python wrapper | https://github.com/trezor/cython-hidapi ; https://github.com/libusb/hidapi | Record selected applicable licenses, native code and notices for exact binaries. |
@@ -40,9 +40,9 @@ The build is one-folder, not a single compressed executable bundle. Users should
 - [ ] Actual payload plus generated installer and notices reviewed; no driver binaries.
 - [ ] Each shipped library has correct notices, license and corresponding source/replacement provisions where applicable.
 - [ ] Exact build versions, required materials and source artifacts archived; rebuild/replacement tested.
-- [ ] Clean Windows x64 installation and setup (no DLL, wrong DLL, supported DLL, receiver absent, driver unavailable, success) validated.
+- [ ] Clean Windows x64 setup (network failure, archive rejection, no DLL, wrong DLL, receiver absent, already installed, partial install, UAC decline, missing driver installation, restart gate and successful check) validated.
 - [ ] First-launch and failed setup never activate the engine; normal profiles, gestures, radial menus, cancellation, emergency stop and reconnect tested.
-- [ ] Upgrade/uninstall preserves user data; no legacy driver changes; startup only by opt-in.
+- [ ] Upgrade/uninstall preserves user data; uninstall never removes the external driver; startup only by opt-in.
 - [ ] Candidate unsigned status disclosed, installer hash generated from final bytes, release notes accurate.
 - [ ] Maintainer explicitly approves publication of this exact artifact after review.
 

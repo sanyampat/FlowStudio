@@ -21,7 +21,8 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(main,'STORE',Path(tmp)/'
     assert w.stack.count()==10
     from ui.driver_setup import DriverSetup
     setup_dialog=DriverSetup(w,Path(tmp)); assert setup_dialog.check.isEnabled()
-    assert "missing" in setup_dialog.dll_status.text().lower(); setup_dialog.close()
+    assert "not yet configured" in setup_dialog.dll_status.text().lower()
+    assert setup_dialog.auto.isEnabled() and not setup_dialog.install.isEnabled(); setup_dialog.close()
     assert isinstance(w.status, main.EngineStatus)
     assert w.status.text() == 'PAUSED' and w.status.property('state') == 'off'
     assert w.status.height() == w.start_btn.sizeHint().height()

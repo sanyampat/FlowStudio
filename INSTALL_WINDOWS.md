@@ -1,11 +1,11 @@
-# FLOW Studio 1.0.1 — Windows x64 build and installation
+# FLOW Studio 1.0.2 — Windows x64 build and installation
 
-**Public distribution candidate, not cleared for publication.** This kit extends the public v1.0 source and Windows hotfix with an external DLL and first-run wizard. Public binary clearance is pending; see [THIRD_PARTY.md](THIRD_PARTY.md). It is not a precompiled EXE or signed installer. Building requires Windows x64, Python 3.12 x64, internet for build dependencies, and Inno Setup 6.3+ (or compatible 7.x). The finished application does not need Python, a terminal or Inno Setup to run. Python-script macros are the exception: they need an explicitly configured external Python interpreter.
+**Public distribution candidate, not cleared for publication.** This kit extends the public v1.0 source and Windows hotfix with automatic external dependency setup and a first-run wizard. Public binary clearance is pending; see [THIRD_PARTY.md](THIRD_PARTY.md). It is not a precompiled EXE or signed installer. Building requires Windows x64, Python 3.12 x64, internet for build dependencies, and Inno Setup 6.3+ (or compatible 7.x). The finished application does not need Python, a terminal or Inno Setup to run. Python-script macros are the exception: they need an explicitly configured external Python interpreter.
 
 ## Build on your PC
 
 1. In the running older FLOW Studio, save any changes. In Settings, turn off **Launch with Windows** and **Automatically activate macros at launch**, save, and Quit from the tray. Back up your project and the entire `%LOCALAPPDATA%\FlowStudio` folder. Do not delete the driver or virtual environment.
-2. Extract this ZIP into a **new** directory such as `Desktop\FlowStudio_1.0.1`. Keep your old project as a rollback. No driver DLL is required to build; the application imports the official DLL after installation.
+2. Extract this ZIP into a **new** directory such as `Desktop\FlowStudio_1.0.2`. Keep your old project as a rollback. No driver DLL is required to build; the application downloads and verifies the official DLL after installation, with a manual fallback.
 3. Install Inno Setup from https://jrsoftware.org/isdl.php (6.3 or newer). If using winget, the official Inno Setup 6 package ID is `JRSoftware.InnoSetup`. Review applicable license terms. The builder can also accept `-Iscc 'C:\...\ISCC.exe'`.
 4. From a normal PowerShell in the extracted project, run:
 
@@ -15,14 +15,14 @@
 
 The old `-DriverDll` option has been removed. If downloaded script blocking prevents execution, inspect the script, then unblock only `Build-Windows.ps1` via `Unblock-File -LiteralPath .\Build-Windows.ps1`. Follow your machine's policies; do not turn off security features. For a nonstandard Python installation use `-PythonExe 'C:\...\python.exe'` (x64). `-AppOnly` builds the standalone directory without requiring Inno Setup.
 
-The script creates a separate `.build-venv`, installs Python dependencies, runs regression tests, builds using PyInstaller in one-folder mode, checks required assets and the x64 PE files, rejects bundled driver assets, collects the dependency inventory and notices, then invokes Inno Setup. It writes:
+The script creates a separate `.public-build-venv`, installs Python dependencies, runs regression tests, builds using PyInstaller in one-folder mode, checks required assets and the x64 PE files, rejects bundled driver assets, collects the dependency inventory and notices, then invokes Inno Setup. It writes:
 
 - `dist\FlowStudio\FlowStudio.exe` — standalone app; keep the entire `FlowStudio` folder together, including `_internal`.
-- `release\candidate-<id>\FLOW_Studio_1.0.1_Setup_x64.exe` — the install wizard (if not using AppOnly).
+- `release\candidate-<id>\FLOW_Studio_1.0.2_Setup_x64.exe` — the install wizard (if not using AppOnly).
 - `release\candidate-<id>\SHA256SUMS.txt` — checksum of the locally generated installer.
 - `release\candidate-<id>\build-dependencies.txt` — exact dependency versions used by the build.
 
-Each build writes `compliance-review/dependency-inventory.json`, collected wheel notices and `PUBLIC_RELEASE_REVIEW.md` beside the candidate. The payload manifest excludes the review directory added afterward. It is not a final installer file manifest or license clearance. Use `-OutputDir` with a new directory if Inno file locking recurs. The separate `.public-build-venv` uses pinned direct dependencies (Qt Essentials only); exact transitive versions are recorded. Review and freeze those versions before a public build.
+Each build writes `compliance-review/dependency-inventory.json`, collected wheel notices and `PUBLIC_RELEASE_REVIEW.md` beside the candidate. The payload manifest excludes the review directory added afterward. It is not a final installer file manifest or license clearance. Use `-OutputDir` if Inno file locking recurs; an existing output directory gets a fresh candidate subdirectory. The separate `.public-build-venv` uses pinned direct dependencies (Qt Essentials only); exact transitive versions are recorded. Review and freeze those versions before a public build.
 
 The installer itself is unsigned, not validated on Windows by the authoring environment, and is intended for personal testing. A checksum checks file integrity, not publisher identity. If Windows blocks the installer, investigate the reason; do not disable security protections.
 
@@ -34,7 +34,7 @@ The existing settings and profiles are not copied or reset. Installed and source
 
 ## Driver workflow
 
-Neither the user-mode DLL nor the kernel driver is bundled. Settings > Driver setup imports the exact verified official library into `%LOCALAPPDATA%\FlowStudio\driver\x64\interception.dll`. It then runs a read-only check in an isolated subprocess. A successful check is required before starting the engine. The installer does NOT install, remove or alter the kernel driver. Since your driver already works, leave it alone. On a different machine, use the official Interception release from https://github.com/oblitum/Interception/releases and follow `SETUP_DRIVER.md`. Legacy driver compatibility on Windows 11 varies. Reboot only when required by the driver installer. Do not disable Memory Integrity, Secure Boot or driver signature enforcement. If the driver is blocked or unverified, do not use the macro engine. This installer targets native Windows x64, not ARM64 or 32-bit systems.
+Neither the API DLL nor the kernel driver is bundled. The installer offers to launch FLOW Studio and set up required components. In the first-launch dialog choose **Set up required components**, consent to downloading the exact official archive if the library is missing, and wait for the read-only check. A working existing driver is reused. If and only if no driver is detected, an explicit second approval and Windows UAC launch the verified official command-line installer. Restart Windows manually, reopen FLOW and verify the receiver. No macros start automatically. Use Settings > Open driver setup or the manual/offline fallback if necessary. Do not reinstall a working driver or bypass security protections. See [SETUP_DRIVER.md](SETUP_DRIVER.md) for the hashes, risks and troubleshooting. Uninstalling FLOW leaves the driver, external DLL and user data alone. Windows x64 only; no ARM64 or 32-bit support.
 
 ## Advanced macro scripts
 
@@ -52,7 +52,8 @@ Adjust the path to your actual Python executable. Fully quit and relaunch FLOW S
 - [ ] With the old app quit, standalone EXE opens, shows all ten workspaces and the correct paused badge and schematic.
 - [ ] Installer creates shortcuts and Windows Settings uninstall entry; app opens via Start menu without a terminal.
 - [ ] Profiles, library, app rules, gestures, radial menus, DPI and diagnostics remain intact.
-- [ ] Fresh installation without a DLL opens setup, rejects wrong DLLs and cannot start macros. Import the supported DLL, confirm read-only receiver check and manually enable the engine.
+- [ ] Fresh installation without a DLL opens setup and cannot start macros. Test download consent/decline, hash mismatch/network failure, automatic DLL import, and manual fallback.
+- [ ] Existing working driver is reused without elevation. On a disposable clean Windows system with physical receiver and recovery access, test missing-driver installation, UAC decline, failed/partial install, restart gate and post-restart check.
 - [ ] Receiver is identified correctly. First launch does not activate macros automatically.
 - [ ] Test mouse-only F11/Win+D and physical keyboard isolation, gestures and radial release/cancellation.
 - [ ] Stop / Ctrl+Alt+F12 works, including when minimized. Reconnect only if enabled; emergency stop disarms it.

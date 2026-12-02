@@ -17,11 +17,11 @@ def inventory_files(root):
     rows=[]
     for p in sorted(root.rglob('*')):
         if p.is_file():
-            if p.name.lower() in {'interception.dll','interception.sys','install-interception.exe','keyboard.sys','mouse.sys'}:
+            if p.name.lower() in {'interception.dll','interception.sys','install-interception.exe','keyboard.sys','mouse.sys','interception.zip'}:
                 raise ValueError('Forbidden external driver asset in distribution: '+p.relative_to(root).as_posix())
             h=digest(p)
-            if h=='ab88164c11b1b48488772d4c3bfaa4509d5b0ae9dbc5a691dc4f96f0260443c8':
-                raise ValueError('External driver DLL found under unexpected name.')
+            if h in {'ab88164c11b1b48488772d4c3bfaa4509d5b0ae9dbc5a691dc4f96f0260443c8', 'ad038963d6413055765128b0b931f6e765147c9916dba79e65d872b261f9af10', 'e137863a79da797f08e7a137280ff2a123809044a888fd75ce9c973198915abe'}:
+                raise ValueError('External driver asset found under unexpected name.')
             rows.append({'path':p.relative_to(root).as_posix(),'bytes':p.stat().st_size,'sha256':h})
     return rows
 

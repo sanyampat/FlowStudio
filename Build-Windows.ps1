@@ -61,7 +61,7 @@ foreach ($relative in @('_internal\assets\xs_flow.png','_internal\assets\flow.ic
 # Use a fresh output folder so stale binaries/notices cannot leak into a release.
 if (-not $OutputDir) { $OutputDir = Join-Path $PSScriptRoot ('release\candidate-' + [Guid]::NewGuid().ToString('N')) }
 $OutputDir = [System.IO.Path]::GetFullPath($OutputDir)
-if (Test-Path -LiteralPath $OutputDir) { throw 'OutputDir must not already exist.' }
+if (Test-Path -LiteralPath $OutputDir) { $OutputDir = Join-Path $OutputDir ('candidate-' + [Guid]::NewGuid().ToString('N')) }
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 $review = Join-Path $OutputDir 'compliance-review'
 Invoke-Checked $buildPython @('packaging/dependency_inventory.py',$dist,$review)
@@ -72,9 +72,9 @@ Copy-Item -LiteralPath 'docs\PUBLIC_RELEASE_REVIEW.md' -Destination $OutputDir
 if (-not $AppOnly) {
     Write-Host 'Compiling unsigned installer candidate (not cleared for distribution)...'
     Invoke-Checked $Iscc @("/O$OutputDir",'packaging\FlowStudio.iss')
-    $setup = Join-Path $OutputDir 'FLOW_Studio_1.0.1_Setup_x64.exe'
+    $setup = Join-Path $OutputDir 'FLOW_Studio_1.0.2_Setup_x64.exe'
     if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw 'Installer output not found.' }
-    Get-FileHash -LiteralPath $setup -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  FLOW_Studio_1.0.1_Setup_x64.exe" } | Set-Content -Encoding ASCII (Join-Path $OutputDir 'SHA256SUMS.txt')
+    Get-FileHash -LiteralPath $setup -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  FLOW_Studio_1.0.2_Setup_x64.exe" } | Set-Content -Encoding ASCII (Join-Path $OutputDir 'SHA256SUMS.txt')
     Write-Host "Installer candidate: $setup"
 }
 Write-Host "Standalone app: $exe"

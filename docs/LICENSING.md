@@ -11,7 +11,7 @@
 Use [PUBLIC_RELEASE_REVIEW.md](PUBLIC_RELEASE_REVIEW.md) and the generated `compliance-review/` evidence for the exact candidate build.
 
 - [ ] Verify every shipped third-party library and binary, not just direct pip dependencies. Record version, upstream link, hash, license and applicable source/notice obligations.
-- [ ] Confirm the terms applicable to separately obtained Interception v1.0.1 and the DirectIO compatibility workaround with upstream. No DLL or kernel driver is shipped; do not represent this as upstream permission or blanket clearance.
+- [ ] Confirm the terms applicable to separately obtained Interception v1.0.1 the consent-based automatic download/visible installer invocation, and the DirectIO compatibility workaround with upstream. No DLL or kernel driver is shipped; do not represent this as upstream permission or blanket clearance.
 - [ ] Verify Qt module licensing and all required notices/source/replacement provisions; verify pynput, HIDAPI, Python, PyInstaller, compiler and transitive runtime dependencies.
 - [ ] Include applicable license texts, notices, source or required source-access materials and replacement/relink instructions in the actual delivered bundle. Confirm installer contents and license wording; do not merely link to this checklist.
 - [ ] Rebuild from this clean repo with a documented, exact dependency inventory. Do not publish the original installer that contains the old photograph. If build packaging needs changes for license compliance, make and test them before release.

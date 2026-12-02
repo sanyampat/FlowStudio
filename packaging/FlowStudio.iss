@@ -1,5 +1,5 @@
 ; Compile with Inno Setup 6.3 or later. Source paths relative to this file.
-#define AppVersion "1.0.1"
+#define AppVersion "1.0.2"
 [Setup]
 AppId={{D1249473-99E1-472B-A05C-B3ED99AD70D4}
 AppName=FLOW Studio
@@ -17,13 +17,13 @@ AppMutex=Local\FlowStudio.XSSeries.InstallGuard
 CloseApplications=no
 RestartApplications=no
 OutputDir=..\release
-OutputBaseFilename=FLOW_Studio_1.0.1_Setup_x64
+OutputBaseFilename=FLOW_Studio_1.0.2_Setup_x64
 SetupIconFile=..\assets\flow.ico
 UninstallDisplayIcon={app}\FlowStudio.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-VersionInfoVersion=1.0.1.0
+VersionInfoVersion=1.0.2.0
 InfoBeforeFile=INSTALL_NOTICE.txt
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -36,7 +36,7 @@ Name: "{userprograms}\FLOW Studio\FLOW Studio"; Filename: "{app}\FlowStudio.exe"
 Name: "{userprograms}\FLOW Studio\Driver setup guide"; Filename: "{app}\SETUP_DRIVER.md"
 Name: "{userdesktop}\FLOW Studio"; Filename: "{app}\FlowStudio.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 [Run]
-Filename: "{app}\FlowStudio.exe"; Description: "Launch FLOW Studio"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\FlowStudio.exe"; Description: "Launch FLOW Studio and set up required components"; Flags: nowait postinstall skipifsilent
 [Code]
 // Never remove a startup entry belonging to an older/source installation.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
