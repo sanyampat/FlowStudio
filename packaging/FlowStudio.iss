@@ -1,5 +1,5 @@
 ; Compile with Inno Setup 6.3 or later. Source paths relative to this file.
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 [Setup]
 AppId={{D1249473-99E1-472B-A05C-B3ED99AD70D4}
 AppName=FLOW Studio
@@ -10,20 +10,20 @@ DefaultDirName={localappdata}\Programs\FLOW Studio
 DefaultGroupName=FLOW Studio
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-ArchitecturesAllowed=x64os
-ArchitecturesInstallIn64BitMode=x64os
+ArchitecturesAllowed=x64compatible and not arm64
+ArchitecturesInstallIn64BitMode=x64compatible and not arm64
 MinVersion=10.0
 AppMutex=Local\FlowStudio.XSSeries.InstallGuard
 CloseApplications=no
 RestartApplications=no
 OutputDir=..\release
-OutputBaseFilename=FLOW_Studio_1.0.0_Setup_x64
+OutputBaseFilename=FLOW_Studio_1.0.1_Setup_x64
 SetupIconFile=..\assets\flow.ico
 UninstallDisplayIcon={app}\FlowStudio.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.0.1.0
 InfoBeforeFile=INSTALL_NOTICE.txt
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

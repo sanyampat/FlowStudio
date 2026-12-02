@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QFileDialog,
 )
 from core.engine import TRIGGERS, parse_macro
+from core.driver_setup import setup_verified, probe_receiver
+from ui.driver_setup import DriverSetup
 from core.diagnostic_engine import DiagnosticEngine, Watchdog
 from core.diagnostics import DiagnosticLog, CrashMarker, ReconnectPolicy, working_set, latest_valid_backup
 from ui.diagnostics import Diagnostics
@@ -312,6 +314,11 @@ class Window(QMainWindow):
             if widget.isEnabled(): widget.setChecked(self.prefs[key])
     def finish_launch(self,autostart=False):
         self.configure_hotkey()
+        if os.name=='nt' and (getattr(self,'first_installed_launch',False) or not setup_verified(STORE.parent)):
+            self.logged.emit('Driver setup required: automatic engine start skipped.')
+            self.open_window()
+            if not autostart: self.open_driver_setup()
+            return
         if getattr(self,'first_installed_launch',False):
             self.logged.emit('First launch of packaged release: automatic engine start skipped. Verify the receiver and start manually.')
             self.open_window(); return
@@ -326,6 +333,13 @@ class Window(QMainWindow):
             if not self.engine.enabled: self.open_window(); return
         if autostart and self.prefs['start_in_tray'] and QSystemTrayIcon.isSystemTrayAvailable() and not (self.engine.enabled and self.verify_startup.isChecked()):
             self.hide()
+    def open_driver_setup(self):
+        if getattr(self,'driver_setup_open',False): return
+        if self.studio.recording or self.engine.running:
+            QMessageBox.information(self,'Driver setup','Stop the engine and recording before driver setup.'); return
+        self.reconnect.disarm(); self.driver_setup_open=True
+        try: DriverSetup(self, STORE.parent).exec()
+        finally: self.driver_setup_open=False
     def open_window(self):
         if self.isMinimized(): self.showNormal()
         else: self.show()
@@ -600,7 +614,10 @@ class Window(QMainWindow):
             self.engine.cancel_macros()
         # Enabling takes effect only on the next explicit engine start.
     def start(self):
+        if getattr(self,'driver_setup_open',False): return
         if getattr(getattr(self,'studio',None),'recording',False): return
+        if os.name=='nt' and not setup_verified(STORE.parent):
+            self.open_window(); self.open_driver_setup(); return
         if not self.present or not self.consent.isChecked(): QMessageBox.warning(self,'Start blocked','Connect receiver and explicitly enable device-specific interception.'); return
         self.stop()
         if self.save():
@@ -817,4 +834,4 @@ def run_application():
         lock.unlock()
 
 if __name__=='__main__':
-    sys.exit(run_application())
+    sys.exit(probe_receiver() if sys.argv[1:]==['--driver-check'] else run_application())

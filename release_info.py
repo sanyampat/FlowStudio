@@ -3,7 +3,7 @@ import ctypes
 import os
 from contextlib import contextmanager
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 APP_ID = 'FlowStudio.XSSeries'
 MUTEX_NAME = r'Local\FlowStudio.XSSeries.InstallGuard'
 

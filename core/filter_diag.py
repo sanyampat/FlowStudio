@@ -5,12 +5,11 @@ No global filters, firmware writes, or driver/registry changes.
 import argparse
 import ctypes as C
 from ctypes import wintypes as W
-import hashlib
 import os
 import struct
-from .interception import Driver, verify_receiver, ROOT
+from .interception import Driver, verify_receiver
+from .driver_setup import require_dll, EXPECTED_SHA256
 
-EXPECTED_SHA256 = 'ab88164c11b1b48488772d4c3bfaa4509d5b0ae9dbc5a691dc4f96f0260443c8'
 GET_FILTER = 0x222020
 SET_FILTER = 0x222010
 GET_HARDWARE_ID = 0x222200
@@ -104,9 +103,8 @@ def main():
     args = parser.parse_args()
     if os.name != 'nt' or struct.calcsize('P') != 8:
         raise SystemExit('This diagnostic requires 64-bit Python on Windows.')
-    path = ROOT / 'driver' / 'x64' / 'interception.dll'
-    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != EXPECTED_SHA256:
-        raise SystemExit('DLL differs from the supplied archive. No private handle access or filter tests performed.')
+    try: require_dll()
+    except RuntimeError as exc: raise SystemExit(str(exc)) from exc
     print('FLOW Studio filter diagnostic; DLL layout matched.', flush=True)
     d = None
     try:

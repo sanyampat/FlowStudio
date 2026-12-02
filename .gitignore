@@ -40,3 +40,6 @@ backups/
 flow_diagnostics*.json
 capture_*.json
 *.jsonl
+
+.public-build-venv/
+driver_setup.json

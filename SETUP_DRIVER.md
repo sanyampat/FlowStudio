@@ -1,4 +1,4 @@
-# FLOW Studio 1.0 — Interception driver setup
+# FLOW Studio 1.0.1 — Interception driver setup
 
 FLOW Studio uses the official Interception API instead of global pynput listeners. It does not bundle, install or modify a driver or write proprietary mouse HID reports. It still uses pynput to emit assigned macros. No global-remapping fallback exists.
 
@@ -8,9 +8,9 @@ Interception v1.0.1 is a legacy kernel input filter officially tested through Wi
 1. Quit FLOW Studio, X-Mouse Button Control, AutoHotkey and other remappers. Back up the current project and `%LOCALAPPDATA%\FlowStudio\profiles.json`.
 2. Download the official binary release from https://github.com/oblitum/Interception/releases/latest . Extract the official release ZIP; do not use unofficial modified DLLs or drivers.
 3. Open an Administrator PowerShell in the release's `command line installer` folder. Run `./install-interception.exe` without arguments to read its instructions, then, if the machine is compatible and you accept the risk, `./install-interception.exe /install`. Reboot. Do not install repeatedly if the first attempt fails.
-4. Copy the official release library's x64 `interception.dll` to `driver/x64/interception.dll` in the FLOW Studio source project. Only x64 is supported. The compatibility layer requires the exact tested DLL SHA-256 `ab88164c11b1b48488772d4c3bfaa4509d5b0ae9dbc5a691dc4f96f0260443c8` (matching the previously supplied official archive). Verify with `Get-FileHash .\driver\x64\interception.dll -Algorithm SHA256`. If it differs, stop; do not edit or bypass the hash guard.
-5. In your usual non-elevated PowerShell, activate the existing virtual environment and run `python -m core.interception`. This opens the driver and enumerates IDs, but does not enable any input filters. Expect exactly one keyboard and one mouse slot matching `VID_32C2&PID_0066`. If FAIL, do not start the engine or manually force a device slot. Share only the two target lines and PASS/FAIL (other IDs may be redacted).
-6. Run `python main.py`. Create a test profile. Assign `text FLOW_TEST` to one trigger at a time. Save, tick the device-specific consent checkbox and click Start engine. Wait for the Activity log to report that filters are ready. In Notepad, test the mouse and the real keyboard separately. Use Stop before switching mappings, disconnecting the dongle or plugging in other input devices.
+4. Open FLOW Studio. The first-launch setup wizard opens on a fresh launch, or use Settings > Open driver setup. Select `library/x64/interception.dll` from the official v1.0.1 ZIP. The app checks the exact SHA-256 `ab88164c11b1b48488772d4c3bfaa4509d5b0ae9dbc5a691dc4f96f0260443c8` before copying it atomically to `%LOCALAPPDATA%\FlowStudio\driver\x64\interception.dll`. You may select your existing working official DLL instead. Do not bypass the hash check or load modified libraries. The legacy project/installer DLL is not automatically loaded or migrated.
+5. Click **Check driver and receiver**. The subprocess opens the driver and checks exactly one matching keyboard and mouse collection/slot, without enabling filters. If it fails, times out or crashes, close the wizard and troubleshoot; the macro engine remains blocked until a successful check. A successful check does not prove input isolation. For source diagnostics after import, run `python -m core.interception` while the engine is stopped.
+6. Close the setup wizard. Create a test profile. Assign `text FLOW_TEST` to one trigger at a time. Save, tick the device-specific consent checkbox and click Start engine. Wait for the Activity log to report that filters are ready. In Notepad, test the mouse and the real keyboard separately. Use Stop before switching mappings, disconnecting the dongle or plugging in other input devices.
 
 ## Expected tests
 * Mouse F11 -> macro; real keyboard F11 -> normal F11 behavior, not macro.
@@ -28,3 +28,5 @@ Device identification uses hardware IDs, not unique physical serial numbers; exa
 
 ## Tests
 `python -m unittest discover -s tests -v` tests pure event routing, including F11, Win+D, timeout, queue-full passthrough, mouse packet preservation, hardware-ID matching and struct sizes. These tests do not load a driver or prove physical isolation. `python -m compileall -q main.py core tests` checks syntax.
+
+The user-supplied DLL and setup marker remain in user data on uninstall. To recheck the driver, open Settings > Driver setup while the engine is stopped. The private DirectIO compatibility path still requires the exact tested DLL; its upstream licensing/permission status remains a public-release gate.

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sanyampat/FlowStudio/releases"><img src="https://img.shields.io/badge/version-1.0.0-8acb50?style=flat-square" alt="Version 1.0.0"></a>
+  <a href="https://github.com/sanyampat/FlowStudio/releases"><img src="https://img.shields.io/badge/version-1.0.1-8acb50?style=flat-square" alt="Version 1.0.1 candidate"></a>
   <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/UI-PySide6-41CD52?style=flat-square&logo=qt&logoColor=white" alt="PySide6">
@@ -22,7 +22,7 @@
   <a href="docs/INSTALL.md">Installation</a> · <a href="community/README.md">Macro Gallery</a> · <a href="docs/TROUBLESHOOTING.md">Troubleshooting</a> · <a href="https://github.com/sanyampat/FlowStudio/issues">Report a Bug</a>
 </p>
 
-> **Release status:** The original v1.0.0 installer passed all 13 final validation checks on the developer's Windows 11 x64 PC. This repository includes the Windows build hotfix and a replacement control-map illustration. Public installer redistribution is pending dependency licensing review and fresh Windows validation. Until then, follow the local build guide rather than downloading unofficial repacks.
+> **Release status:** The original v1.0.0 installer passed all 13 final validation checks on the developer's Windows 11 x64 PC. This repository includes the Windows build hotfix and a replacement control-map illustration. v1.0.1 introduces an external DLL setup wizard and driver-free installer payload. Public installer redistribution is still pending dependency licensing review, upstream permission review and fresh Windows validation. Until then, follow the local build guide rather than downloading unofficial repacks.
 
 ## Why FLOW Studio?
 
@@ -45,42 +45,7 @@ The goal is simple: make everyday shortcuts and repetitive workflows accessible 
 | Background operation | Use the system tray, optional startup, controlled receiver recovery and emergency stop. |
 | Windows packaging | Build a standalone x64 application and installer; preserve existing user data when upgrading. |
 
-## Screenshots
-
-### Button Mapping
-
-![Button Mapping](docs/screenshots/button-mapping.png)
-
-### Macro Studio
-
-![Macro Studio](docs/screenshots/macro-studio.png)
-
-### Smart Profiles
-
-![Smart Profiles](docs/screenshots/smart-profiles.png)
-
-### Advanced Gestures
-
-![Gestures](docs/screenshots/gestures.png)
-
-### Radial Quick Actions
-
-![Radial Menu](docs/screenshots/radial-menu.png)
-
-### Hardware Intelligence
-
-![Hardware](docs/screenshots/hardware.png)
-
-### Performance & Diagnostics
-
-![Diagnostics](docs/screenshots/diagnostics.png)
-
-### Application Settings
-
-![Settings](docs/screenshots/settings.png)
-
 ## Radial Quick Actions
-![Radial Menu](docs/screenshots/radial-demo.gif)
 
 Turn a supported side button or middle click into an eight-direction shortcut menu:
 
@@ -106,7 +71,7 @@ Bluetooth remapping, other mouse models, ARM64, and broader Windows/firmware com
 1. Read the [installation guide](docs/INSTALL.md) and [driver setup guide](SETUP_DRIVER.md).
 2. Obtain the driver and API DLL from the [official Interception releases](https://github.com/oblitum/Interception/releases). If your driver already works, do not reinstall it. Do not bypass Windows security or driver-signing protections.
 3. Follow the [Windows build guide](INSTALL_WINDOWS.md) to build and install locally while public binaries are pending.
-4. Open FLOW Studio, verify exactly one matching receiver, assign a harmless test macro, save, enable device-specific interception and start the engine.
+4. Open FLOW Studio, import the official x64 DLL in the first-launch wizard and pass the read-only driver check; assign a harmless test macro, save, enable device-specific interception and start the engine.
 
 Test in Notepad before using macros in other applications. **Emergency stop: `Ctrl + Alt + F12`.** Stop the engine before editing mappings or disconnecting the receiver. Keep a spare input device available during driver setup.
 
@@ -149,7 +114,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m unittest discover -s tests -q
 ```
 
-Obtain the official x64 Interception API DLL as described in [SETUP_DRIVER.md](SETUP_DRIVER.md), place it at `driver/x64/interception.dll`, then launch:
+Launch FLOW Studio, then import the official x64 DLL via the setup wizard and complete the read-only receiver check described in [SETUP_DRIVER.md](SETUP_DRIVER.md):
 
 ```powershell
 .\.venv\Scripts\python.exe main.py

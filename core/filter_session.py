@@ -5,9 +5,9 @@ A successful SET with no GET data is provisional until live input is received
 and forwarded. No global hook or filter fallback.
 """
 import ctypes as C
-import hashlib
 import struct
-from .interception import ROOT, TARGET
+from .interception import TARGET
+from .driver_setup import require_dll
 from .filter_diag import DirectIO, EXPECTED_SHA256, GET_FILTER, SET_FILTER
 from .input_policy import Key, Mouse
 
@@ -18,8 +18,8 @@ class FilterSession:
         self.driver = driver
         self.identities = dict(identities)
         if io is None:
-            path = ROOT / 'driver' / 'x64' / 'interception.dll'
-            if struct.calcsize('P') != 8 or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != EXPECTED_SHA256:
+            path = require_dll()
+            if struct.calcsize('P') != 8 or getattr(driver, 'path', None) != path or getattr(driver, 'verified_sha256', None) != EXPECTED_SHA256:
                 raise RuntimeError('This filter compatibility patch requires the previously verified x64 Interception DLL.')
             io = DirectIO(driver)
         self.io = io

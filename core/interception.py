@@ -1,8 +1,9 @@
 """ctypes binding to the official Interception C API. No installer bundled."""
 import ctypes as C
-import os, re, struct
+import os, re, struct, platform
 from pathlib import Path
 from .input_policy import Key, Mouse
+from .driver_setup import require_dll, EXPECTED_SHA256
 
 ROOT=Path(__file__).resolve().parents[1]
 TARGET=re.compile(r'VID_32C2&PID_0066(?=$|[&\\#\x00])',re.I)
@@ -18,10 +19,10 @@ class MouseStroke(C.Structure):
 class Driver:
     def __init__(self):
         if os.name!='nt': raise RuntimeError('Interception requires Windows.')
-        bits=struct.calcsize('P')*8
-        path=ROOT/'driver'/('x64' if bits==64 else 'x86')/'interception.dll'
-        if not path.is_file(): raise RuntimeError(f'Missing {path}. See SETUP_DRIVER.md.')
-        self.dll=C.CDLL(str(path), use_last_error=True) # C API uses cdecl
+        if struct.calcsize('P') != 8 or platform.machine().upper() not in ('AMD64','X86_64'): raise RuntimeError('Only native Windows x64 is supported.')
+        self.path=require_dll()
+        self.dll=C.CDLL(str(self.path), use_last_error=True) # C API uses cdecl
+        self.verified_sha256=EXPECTED_SHA256
         self.ctx=None
         for name,restype,argtypes in [
             ('create_context',C.c_void_p,[]),('destroy_context',None,[C.c_void_p]),

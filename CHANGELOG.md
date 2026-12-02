@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.1 — Public distribution candidate
+
+- External, hash-verified Interception DLL import and beginner setup wizard.
+- Read-only receiver check before activation; automatic startup blocked until setup succeeds.
+- No driver DLL or kernel driver in the installer payload.
+- Qt Essentials-only build environment, pinned direct dependencies, dependency inventory and review materials.
+- Existing macro routing, profiles, gestures, radial menus, diagnostics and data format preserved.
+- Windows build and redistribution clearance pending.
+
 ## 1.0.0 — personal release, December 2026
 - Standalone Windows x64 packaging with PyInstaller and Inno Setup; shortcuts, per-user install and uninstaller.
 - First frozen launch guard and external Python interpreter support for script macros.

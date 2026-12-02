@@ -19,6 +19,9 @@ app=QApplication([]); main.configure_app(app)
 with tempfile.TemporaryDirectory() as tmp, patch.object(main,'STORE',Path(tmp)/'profiles.json'), patch.object(main,'Foreground',NoForeground), patch.object(main,'scan',return_value=[]), patch.object(settings,'read_startup',return_value=None), patch.object(settings,'write_startup') as registry:
     w=main.Window(); w.show(); settle()
     assert w.stack.count()==10
+    from ui.driver_setup import DriverSetup
+    setup_dialog=DriverSetup(w,Path(tmp)); assert setup_dialog.check.isEnabled()
+    assert "missing" in setup_dialog.dll_status.text().lower(); setup_dialog.close()
     assert isinstance(w.status, main.EngineStatus)
     assert w.status.text() == 'PAUSED' and w.status.property('state') == 'off'
     assert w.status.height() == w.start_btn.sizeHint().height()
