@@ -1,4 +1,4 @@
 # Only Qt Core/Gui/Widgets/Svg are used. Avoid unnecessary WebEngine/Addons.
 PySide6-Essentials==6.12.1
-hidapi==0.15.0
+hidapi==0.16.0
 pynput==1.8.2
